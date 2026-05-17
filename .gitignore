@@ -1,0 +1,31 @@
+# Build artifacts
+*.o
+*.a
+*.so
+build/
+python/build/
+
+# Cython-generated C++ (regenerated from pyastim.pyx)
+python/pyastim.cpp
+python/pyastim.h
+
+# Compiled CLI binary (cli/yucatan has no extension)
+cli/yucatan
+
+# Run outputs
+output-*/
+*.vts
+*.vtk
+*.transfer
+
+# Editor / tooling state
+.claude/
+.vscode/
+.idea/
+__pycache__/
+*.pyc
+
+# OS / Synology Drive cruft
+.DS_Store
+@eaDir/
+Thumbs.db

@@ -1,0 +1,197 @@
+#ifndef CIMPACTMODEL_H
+#define CIMPACTMODEL_H
+
+#include <chrono>
+#include <ctime>
+#include <iostream>
+#include <fstream>
+#include <iomanip>
+#include <csignal>
+#include <string>
+#include <vector>
+#include <sys/stat.h>
+
+#include "Array_1D.h"
+#include "Array_2D.h"
+#include "Array.h"
+#include "Config.h"
+#include "tinyxml2.h"
+#include "PythonStream.h"
+#include "Utils.h"
+
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
+using namespace std;
+using namespace tinyxml2;
+using namespace AtomUtils;
+
+class SolutionProcedureImp;
+class InitVariables;
+class BC_Imp;
+class VelocityInitializer;
+
+class cImpactModel{
+
+    friend class SolutionProcedureImp;
+    friend class InitVariables;
+    friend class BC_Imp;
+    friend class VelocityInitializer;
+
+public:
+
+    const char *filename;
+
+    cImpactModel();
+    ~cImpactModel();
+
+    cImpactModel(const cImpactModel&) = delete;
+    cImpactModel& operator=(const cImpactModel&) = delete;
+
+    static cImpactModel* get_model(){
+        if(!m_model){
+            m_model = new cImpactModel();
+        }
+        return m_model;
+    }
+
+    void LoadConfig(const char *filename);
+    void Run();
+
+    #include "ImpactParams.h.inc"
+
+    static const double pi180, the_degree, phi_degree, dthe, dphi, dr, dt;
+    static const double the0, phi0, r0;
+
+    int n, n_print, panorama;
+    int iter, iter_max;
+    double time, time_step, space_step;
+
+    // Uniform-grid layer height in metres (i = 0 at the surface, i = im-1 at L_atm).
+    double get_layer_height(int i) const {
+        if(i < 0 || i > im - 1) return -1.0;
+        return (double)i * L_atm / (double)(im - 1);
+    }
+
+    // Tropopause layer index per latitude row j; populated by init_tropopause_layers().
+    int get_tropopause_layer(int j) const {
+        return tropopause_layers[j];
+    }
+
+private:
+
+    static cImpactModel* m_model;
+
+    PythonStream ps;
+    std::streambuf *backup;
+
+    const int c43 = 4.0/3.0, c13 = 1.0/3.0;
+    static const int im = 41, jm = 181, km = 361;
+
+    std::vector<double> rodis;
+    std::vector<std::vector<double> > s;
+
+    bool has_welcome_msg_printed;
+    void SetDefaultConfig();
+    void resetArrays();
+    void init_tropopause_layers();
+    void MachNumber();
+    void Residuum();
+    void steadyQuery();
+    void printMinMax();
+    void restoreVariables(double coeff);
+    void print_Data();
+    void print_Intro();
+    void fft(Array &);
+    void searchMinMax_3D(string &name_maxValue, string &name_minValue, 
+        string &name_unitValue, Array &value, Array &h, double coeff);
+    void paraview_vts_panorama(string &bathymetry_name, int n);
+     void paraview_vtk_radial(string &bathymetry_name, int i_radial, int n);
+    void paraview_vtk_longal(string &bathymetry_name, int j_longal, int n);
+    void paraview_vtk_zonal(string &bathymetry_name, int k_zonal, int n);
+    void ImpactSoundIn(string &bathymetry_name, int n);
+    void ImpactSoundOut(string &bathymetry_name, int n);
+    void writeData(std::string &bathymetry_name, string& filepath, int n);
+    void initMsg();
+    void print_welcome_msg();
+    void ValueLimitationImp();
+
+    Array_1D rad;
+    Array_1D the;
+    Array_1D phi;
+
+    Array h;                                                                                    // topography
+
+    Array Mach;
+    Array velocity;                                                                                    // topography
+    Array speed_sound;                                                                                    // topography
+                                                        // topography
+
+    Array t;                                                                                // temperature
+    Array r;                                                                                // density
+    Array p;                                                                                // pressure
+    Array p_stat;                                                                           // total static pressure  = p_stat_bg + perturbation
+    Array rho;                                                                              // total density          = rho_bg    + perturbation
+    Array p_stat_bg;                                                                        // hydrostatic background pressure (frozen at init)
+    Array rho_bg;                                                                           // hydrostatic background density  (frozen at init)
+
+    Array u_atm;                                                                                    // u-component velocity component in r-direction
+    Array v_atm;                                                                                    // v-component velocity component in theta-direction
+    Array w_atm;                                                                                // w-component velocity component in phi-direction
+
+    Array u;                                                                                    // u-component velocity component in r-direction
+    Array v;                                                                                    // v-component velocity component in theta-direction
+    Array w;                                                                                // w-component velocity component in phi-direction
+    Array c;                                                                                    // concentration
+
+    Array tn;                                                                                // new pressure
+    Array rn;                                                                                // new pressure
+    Array un;                                                                                // new u-component velocity component in r-direction
+    Array vn;                                                                                // new v-component velocity component in theta-direction
+    Array wn;                                                                                // new w-component velocity component in phi-direction
+    Array cn;                                                                                // new concentration
+
+    Array zt;                                                                                // pressure gradient
+    Array zr;                                                                                // pressure gradient
+    Array zu;                                                                                // gradient u-component velocity component in r-direction
+    Array zv;                                                                                // gradient v-component velocity component in theta-direction
+    Array zw;                                                                                // gradient w-component velocity component in phi-direction
+    Array zc;                                                                                // gradient concentration
+
+    Array ztn;                                                                                // new pressure gradient
+    Array zrn;                                                                                // new pressure gradient
+    Array zun;                                                                                // new gradient u-component velocity component in r-direction
+    Array zvn;                                                                                // new gradient v-component velocity component in theta-direction
+    Array zwn;                                                                            // new gradient w-component velocity component in phi-direction
+    Array zcn;                                                                                // new gradient concentration
+
+    Array ft;                                                                                // new pressure gradient
+    Array fr;                                                                                // new pressure gradient
+    Array fu;                                                                                // new gradient u-component velocity component in r-direction
+    Array fv;                                                                                // new gradient v-component velocity component in theta-direction
+    Array fw;                                                                            // new gradient w-component velocity component in phi-direction
+    Array fc;                                                                                // new gradient concentration
+
+    Array K_t;                                                                                // new pressure gradient
+    Array K_r;                                                                                // new pressure gradient
+    Array K_u;                                                                                // new gradient u-component velocity component in r-direction
+    Array K_v;                                                                                // new gradient v-component velocity component in theta-direction
+    Array K_w;                                                                            // new gradient w-component velocity component in phi-direction
+    Array K_c;                                                                                // new gradient concentration
+
+    Array K_dt;                                                                                // new pressure gradient
+    Array K_dr;                                                                                // new pressure gradient
+    Array K_du;                                                                                // new gradient u-component velocity component in r-direction
+    Array K_dv;                                                                                // new gradient v-component velocity component in theta-direction
+    Array K_dw;                                                                            // new gradient w-component velocity component in phi-direction
+    Array K_dc;                                                                                // new gradient concentration
+
+    Array residuum;                                                                                // auxiliar field
+    Array aux;                                                                                // auxiliar field
+
+    // Tropopause layer index per latitude j; populated by init_tropopause_layers().
+    std::vector<int> tropopause_layers;
+};
+
+#endif

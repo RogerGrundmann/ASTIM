@@ -1,0 +1,587 @@
+/* Programm zur Berechnung radialer linearer Schallausbreitung 1. Ordnung
+Runge-Kutta 4. Ordnung zur Lösung von Differentialgleichungen 2. Ordnung
+d2p/dt2 = c2/r2 * d/dr(r2 dp/dr) + c2/(r2*sin(theta)) * d/dtheta(sin(theta) dp/dtheta)) + c2/(r2*sin2(phi)) * d2p/dphi2   */
+
+#include "cImpactModel.h"
+#include "SolutionProcedureImp.h"
+#include "InitVariables.h"
+#include "BC_Imp.h"
+#include "VelocityInitializer.h"
+
+#include <cmath>
+#include <algorithm>
+
+using namespace std;
+using namespace tinyxml2;
+using namespace AtomUtils;
+
+cImpactModel* cImpactModel::m_model = NULL;
+
+const double cImpactModel::pi180 = 180.0/M_PI;                          // pi180 = 57.3
+const double cImpactModel::the_degree = 1.0;                            // compares to 1° step size laterally
+const double cImpactModel::phi_degree = 1.0;                            // compares to 1° step size longitudinally
+const double cImpactModel::dthe = the_degree / pi180; 
+const double cImpactModel::dphi = phi_degree / pi180;
+const double cImpactModel::dr = 0.025;                                  // 0.025 x 40 = 1.0 compares to 16 km : 40 = 400 m for 1 radial step
+
+const double cImpactModel::dt = 0.001;                                  // convergence
+//const double cImpactModel::dt = 0.0001;                                 // convergence
+//const double cImpactModel::dt = 0.0005;                                 // convergence
+
+const double cImpactModel::the0 = 0.0;                                  // 
+const double cImpactModel::phi0 = 0.0;                                  // 
+const double cImpactModel::r0 = 1.0; 
+
+cImpactModel::cImpactModel():
+    has_welcome_msg_printed(false){
+    // If Ctrl-C is pressed, quit
+        signal(SIGINT, exit);
+    // set default configuration
+        SetDefaultConfig();
+        m_model = this;
+        rad.initArray_1D(im, 0); // radial coordinate direction
+        the.initArray_1D(jm, 0); // lateral coordinate direction
+        phi.initArray_1D(km, 0); // longitudinal coordinate direction
+        rad.Coordinates(im, r0, dr);
+        the.Coordinates(jm, the0, dthe);
+        phi.Coordinates(km, phi0, dphi);
+}
+/*
+*
+*/
+cImpactModel::~cImpactModel(){
+    m_model = NULL;
+}
+/*
+*
+*/
+#include "cImpactDefaults.cpp.inc"
+/*
+*
+*/
+void cImpactModel::LoadConfig(const char *filename){
+    XMLDocument doc;
+    XMLError err = doc.LoadFile(filename);
+    if(err){
+        doc.PrintError();
+        throw std::invalid_argument("   couldn't load config file inside cImpactModel");
+    }
+    XMLElement *astim = doc.FirstChildElement("astim");
+    if(!astim){
+        return;
+    }
+    XMLElement* elem_common = doc.FirstChildElement("astim")->FirstChildElement("common");
+    if(!elem_common){
+        return;
+    }
+    XMLElement* elem_asteroid = doc.FirstChildElement("astim")->FirstChildElement("asteroid");
+    if(!elem_asteroid){
+        return;
+    }
+#include "ImpactLoadConfig.cpp.inc"
+}
+/*
+*
+*/
+void cImpactModel::Run(){
+
+    auto begin_total = std::chrono::high_resolution_clock::now();
+
+    #ifdef _OPENMP
+        printf("\n\n   number of processors: %d\n\n", omp_get_num_procs());
+
+    #pragma omp parallel
+        {
+            printf("   thread %d of %d in \"Desktop-Dell-XPS 8960\"\n", 
+                omp_get_thread_num(), omp_get_num_threads());
+        }
+    #else
+        printf("   OpenMP is not supported\n");
+    #endif
+        printf("   ended\n\n");
+
+    output_path = output_path + "-" + std::to_string(Ma);
+    mkdir(output_path.c_str(), 0777);
+    m_model = this;
+    n = 1;
+    n_print = 1;
+    panorama = 1;
+    time = 0.0;  // actual non-dimensional time adding the time steps
+
+    if(!has_welcome_msg_printed)
+        print_welcome_msg();
+
+    resetArrays();    
+
+    cout.precision(6);
+    cout.setf(ios::fixed);
+
+    string bathymetry_name = std::to_string(Ma) + BathymetrySuffix;
+    string bathymetry_filepath = bathymetry_path + "/" + bathymetry_name;
+
+    std::cout << std::endl << "   Output is being written to " << output_path << std::endl;
+    std::cout << "   Ma = " << Ma << std::endl;
+    std::cout << "   bathymetry_path = " << bathymetry_path << std::endl;
+    std::cout << "   bathymetry_filepath = " << bathymetry_filepath << std::endl << std::endl;
+
+    BC_Imp(*this).bcMountainSurface(bathymetry_filepath);
+
+    // nm  = max number of time steps for THIS run.
+    // nm_last = absolute step count saved by the previous run (0 = fresh).
+    // The loop advances n from nm_last+1 to nm_last+nm; the final state is
+    // saved with the absolute step number so the next run can resume.
+    const int n_target = nm_last + nm;
+
+    // Steady atmospheric circulation as the base velocity field. Recomputed on
+    // every startup (including resumes) because the transfer file does not
+    // persist u_atm/v_atm/w_atm — the field is deterministic from grid + a_0,
+    // so regenerating it reproduces the original run's basic flow exactly.
+    if(use_basic_circulation){
+        init_tropopause_layers();
+        VelocityInitializer(*this).compute();
+        damp_wiggles(u_atm, nullptr, true, true, true);
+        damp_wiggles(v_atm, nullptr, true, true, true);
+        damp_wiggles(w_atm, nullptr, true, true, true);
+    }
+
+    if(nm_last == 0){
+        InitVariables iv(*this);
+
+        iv.initTemperatureData();
+        damp_wiggles(t,   nullptr, true, true, true);
+
+        iv.initDisturbance();
+        damp_wiggles(t,   nullptr, true, true, true);
+        damp_wiggles(r,   nullptr, true, true, true);
+
+        iv.initDust();
+        damp_wiggles(c,   nullptr, true, true, true);
+
+        iv.initVelocity();
+        damp_wiggles(u,   nullptr, true, true, true);
+        damp_wiggles(v,   nullptr, true, true, true);
+        damp_wiggles(w,   nullptr, true, true, true);
+
+        n = 1;
+    } else {
+        ImpactSoundIn(bathymetry_name, nm_last);
+        n = nm_last + 1;
+    }
+
+    MachNumber();
+    BC_Imp(*this).bcRadius();
+    BC_Imp(*this).bcTheta();
+    BC_Imp(*this).bcPhi();
+
+    BC_Imp(*this).bcMountReflection();
+    BC_Imp(*this).bcMountCorners();
+    BC_Imp(*this).bcMountInterior();
+
+//    goto Printout;
+
+    while(n <= n_target){
+
+        auto begin = std::chrono::high_resolution_clock::now();
+
+        SolutionProcedureImp(*this).run();                              // solving 2. order differential equations by the 4.step Runge-Kutta solver
+
+        // Sanitise + clamp BEFORE bc / damping: Inf or NaN that escaped the RK
+        // step gets smeared into neighbours by Shapiro damping and by the bc
+        // extrapolation otherwise, which makes the failure spread instead of
+        // staying confined. Cleaning first keeps the rest of the step honest.
+        ValueLimitationImp();
+
+        BC_Imp(*this).bcRadius();
+        BC_Imp(*this).bcTheta();
+        BC_Imp(*this).bcPhi();
+
+        BC_Imp(*this).bcMountReflection();
+        BC_Imp(*this).bcMountCorners();
+        BC_Imp(*this).bcMountInterior();
+
+        // Periodic Shapiro wiggle-damping: suppresses 2-Δx oscillations that
+        // accumulate near the CFL ceiling without changing physical wave speed.
+        // Tune damp_interval down (more aggressive) if running near dt = CFL_max.
+//        const int damp_interval = 15;                                 caused explosions
+        const int damp_interval = 10;
+//        const int damp_interval = 4;
+//        const int damp_interval = 2;
+//        const int damp_interval = 1;
+        if(n % damp_interval == 0){
+            damp_wiggles(t,  nullptr, true, true, true);
+            damp_wiggles(r,  nullptr, true, true, true);
+            damp_wiggles(c,  nullptr, true, true, true);
+            damp_wiggles(u,  nullptr, true, true, true);
+            damp_wiggles(v,  nullptr, true, true, true);
+            damp_wiggles(w,  nullptr, true, true, true);
+            // Damp the z* time-derivative shadows too. The forcings ft/fr
+            // depend on dudt/dvdt/dwdt = zu/zv/zw, so undamped z* wiggles
+            // turn into a feedback loop that drives zr / zt extreme under
+            // asymmetric advection. Damping them at the same cadence as the
+            // primary fields breaks the loop.
+            damp_wiggles(zt, nullptr, true, true, true);
+            damp_wiggles(zr, nullptr, true, true, true);
+            damp_wiggles(zc, nullptr, true, true, true);
+            damp_wiggles(zu, nullptr, true, true, true);
+            damp_wiggles(zv, nullptr, true, true, true);
+            damp_wiggles(zw, nullptr, true, true, true);
+        }
+
+        MachNumber();
+        Residuum();
+
+        initMsg();
+        printMinMax();
+
+        if(n_print == n_print_max){
+            writeData(bathymetry_name, output_path, n);
+            n_print = 0;
+        }
+
+        n++;
+        n_print++;
+        panorama++;
+        time = time + dt;
+        time_step = time * L_atm/a_0;
+        space_step = time_step * a_0;
+        if(n > n_target) break;
+
+        auto end = std::chrono::high_resolution_clock::now();
+        auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(end - begin);
+        printf("\n time measured: %.3f seconds for one time step\n", elapsed.count() * 1e-9);
+
+    }  // end while
+
+//    Printout:
+    // Final transfer-file save at the absolute target step.
+    n = n_target;
+    printMinMax();
+    writeData(bathymetry_name, output_path, n);
+
+
+    auto end_total = std::chrono::high_resolution_clock::now();
+    auto elapsed_total = std::chrono::duration_cast<std::chrono::nanoseconds>(end_total - begin_total);
+
+
+    printf("\n total time measured: %.3f seconds for nm = %i time steps (absolute step %i)\n",
+           elapsed_total.count() * 1e-9, nm, n_target);
+
+    cout << "\n     successfully terminated Asteroid Impact code for time-slice    Ma = " << Ma
+        << endl << "     reached absolute step " << n_target
+        << " (this run advanced nm = " << nm << " steps from nm_last = " << nm_last << ")" << endl
+        << "     to continue, set nm_last = " << n_target << " in config" << endl << endl;
+
+    cout << "***** end of the C++-program for the 3D linear sound propagation of 2. order *****";
+    cout << endl;
+
+    return;
+}
+/*
+    r.printArray(im,jm,km);
+    u.printArray(im, jm, km, a_0);
+    fr.printArray(im,jm,km);
+    fu.printArray(im,jm,km);
+    zr.printArray(im,jm,km);
+    zu.printArray(im,jm,km);
+    dzr.printArray(im,jm,km);
+    dzu.printArray(im,jm,km);
+*/
+/*
+*
+*/
+// ----------------------------------------------------------------------------
+// init_tropopause_layers
+// Populate tropopause_layers[j] (length jm) with the radial index of the
+// tropopause at latitude row j. The height varies symmetrically pole→equator
+// per Versiera di Agnesi (a³/(a² + x²)), driven by tropopause_pole and
+// tropopause_equator. Layer index = round(height / layer_height_per_index).
+// ----------------------------------------------------------------------------
+void cImpactModel::init_tropopause_layers(){
+    tropopause_layers.assign(jm, 0);
+
+    const int j_max  = jm - 1;
+    const int j_half = j_max / 2;
+
+    // Pick the parameter x_max so that Agnesi(tropopause_equator, x_max) ==
+    // tropopause_pole. The Versiera of half-width tropopause_equator falls
+    // from its peak (=tropopause_equator) to tropopause_pole at this x.
+    const double x_max = tropopause_equator
+        * std::sqrt(tropopause_equator / tropopause_pole - 1.0);
+
+    const double dh = L_atm / (double)(im - 1);              // m per radial step
+
+    for(int j = 0; j <= j_half; j++){
+        const double x = x_max * (double)(j_half - j) / (double)j_half;
+        const double h = AtomUtils::Agnesi(x, tropopause_equator);      // a³/(a²+x²)
+        int layer = (int)std::round(h / dh);
+        if(layer < 0)      layer = 0;
+        if(layer > im - 1) layer = im - 1;
+        tropopause_layers[j]         = layer;
+        tropopause_layers[j_max - j] = layer;
+    }
+}
+/*
+*
+*/
+void cImpactModel::resetArrays(){
+    h.initArray(im, jm, km, 0.0);
+
+    Mach.initArray(im, jm, km, 0.0);
+    velocity.initArray(im, jm, km, 0.0);
+    speed_sound.initArray(im, jm, km, 1.0);
+
+    t.initArray(im, jm, km, 0.0);
+    r.initArray(im, jm, km, 0.0);
+    p.initArray(im, jm, km, 0.0);
+    p_stat.initArray(im, jm, km, 0.0);
+    rho.initArray(im, jm, km, 0.0);
+
+    p_stat_bg.initArray(im, jm, km, 0.0);
+    rho_bg.initArray(im, jm, km, 0.0);
+
+    u_atm.initArray(im, jm, km, 0.0);
+    v_atm.initArray(im, jm, km, 0.0);
+    w_atm.initArray(im, jm, km, 0.0);
+
+    u.initArray(im, jm, km, 0.0);
+    v.initArray(im, jm, km, 0.0);
+    w.initArray(im, jm, km, 0.0);
+    c.initArray(im, jm, km, 0.0);
+
+    tn.initArray(im, jm, km, 0.0);
+    rn.initArray(im, jm, km, 0.0);
+    un.initArray(im, jm, km, 0.0);
+    vn.initArray(im, jm, km, 0.0);
+    wn.initArray(im, jm, km, 0.0);
+    cn.initArray(im, jm, km, 0.0);
+
+    zt.initArray(im, jm, km, 0.0);
+    zr.initArray(im, jm, km, 0.0);
+    zu.initArray(im, jm, km, 0.0);
+    zv.initArray(im, jm, km, 0.0);
+    zw.initArray(im, jm, km, 0.0);
+    zc.initArray(im, jm, km, 0.0);
+
+    ztn.initArray(im, jm, km, 0.0);
+    zrn.initArray(im, jm, km, 0.0);
+    zun.initArray(im, jm, km, 0.0);
+    zvn.initArray(im, jm, km, 0.0);
+    zwn.initArray(im, jm, km, 0.0);
+    zcn.initArray(im, jm, km, 0.0);
+
+    ft.initArray(im, jm, km, 0.0);
+    fr.initArray(im, jm, km, 0.0);
+    fu.initArray(im, jm, km, 0.0);
+    fv.initArray(im, jm, km, 0.0);
+    fw.initArray(im, jm, km, 0.0);
+    fc.initArray(im, jm, km, 0.0);
+
+    K_t.initArray(im, jm, km, 0.0);
+    K_r.initArray(im, jm, km, 0.0);
+    K_u.initArray(im, jm, km, 0.0);
+    K_v.initArray(im, jm, km, 0.0);
+    K_w.initArray(im, jm, km, 0.0);
+    K_c.initArray(im, jm, km, 0.0);
+
+    K_dt.initArray(im, jm, km, 0.0);
+    K_dr.initArray(im, jm, km, 0.0);
+    K_du.initArray(im, jm, km, 0.0);
+    K_dv.initArray(im, jm, km, 0.0);
+    K_dw.initArray(im, jm, km, 0.0);
+    K_dc.initArray(im, jm, km, 0.0);
+
+    residuum.initArray(im, jm, km, 0.0);
+    aux.initArray(im, jm, km, 0.0);
+    return;
+}
+/*
+*
+*/
+void cImpactModel::Residuum(){
+    cout << endl << "      ASTIM: Residuum begin ......................." << endl;
+    double dr2 = 2.0 * dr;
+    double dthe2 = 2.0 * dthe;
+    double dphi2 = 2.0 * dphi;
+    double rm = 0.0, sinthe = 0.0, rmsinthe = 0.0, tathe = 0.0;
+//    double drdr = 0.0, drdthe = 0.0, drdphi = 0.0, 
+     double   dudr = 0.0, dvdthe = 0.0, dwdphi = 0.0;
+
+//    #pragma omp parallel for
+    for(int j = 1; j < jm-1; j++){
+        sinthe = sin(the.z[j]);
+//        sinthe = std::max(0.4, sin(the.z[j]));
+        tathe = tan(the.z[j]);
+
+        for(int k = 1; k < km-1; k++){
+            for(int i = 1; i < im-1; i++){
+                rm = rad.z[i];
+                rmsinthe = rm * sinthe;
+/*
+                drdr = (r.x[i+1][j][k] - r.x[i-1][j][k])/dr2;
+                drdthe = (r.x[i][j+1][k] - r.x[i][j-1][k])/dthe2;
+                drdphi = (r.x[i][j][k+1] - r.x[i][j][k-1])/dphi2;
+*/
+                dudr = (u.x[i+1][j][k] - u.x[i-1][j][k])/dr2;
+                dvdthe = (v.x[i][j+1][k] - v.x[i][j-1][k])/dthe2;
+                dwdphi = (w.x[i][j][k+1] - w.x[i][j][k-1])/dphi2;
+/*
+                residuum.x[i][j][k] = - r.x[i][j][k]/rm // compressible
+                    * (2.0 * u.x[i][j][k] 
+                    + rm * dudr + v.x[i][j][k]/tathe 
+                    + dvdthe + dwdphi/sinthe)
+                    - u.x[i][j][k] * drdr
+                    - v.x[i][j][k]/rm * drdthe
+                    - w.x[i][j][k]/rmsinthe * drdphi;
+*/
+                residuum.x[i][j][k] = 
+                    2.0 * u.x[i][j][k]/rm + dudr // incompressible
+                    + v.x[i][j][k]/(rm * tathe) + dvdthe/rm 
+                    + dwdphi/(rmsinthe);
+            }
+        }
+    }
+
+    cout << "      ASTIM: Residuum end ......................." << endl;
+    return;
+}
+void cImpactModel::restoreVariables(double coeff){
+
+    // Only refresh interior cells: the RK loop in SolutionProcedureImp::run
+    // updates *n on i=1..im-2, j=1..jm-2, k=1..km-2 only. Touching the boundary
+    // cells here used to overwrite the initial-condition values (e.g. t at i=0)
+    // with the still-zero *n shadow, collapsing the surface temperature to 0 K.
+    // Boundary cells are now left untouched here and refreshed by the bc*
+    // routines after the time step.
+//    #pragma omp parallel for
+    for(int i = 1; i < im-1; i++){
+        for(int j = 1; j < jm-1; j++){
+            for(int k = 1; k < km-1; k++){
+
+                t.x[i][j][k] = coeff * tn.x[i][j][k];
+                r.x[i][j][k] = coeff * rn.x[i][j][k];
+                u.x[i][j][k] = coeff * un.x[i][j][k];
+                v.x[i][j][k] = coeff * vn.x[i][j][k];
+                w.x[i][j][k] = coeff * wn.x[i][j][k];
+                c.x[i][j][k] = coeff * cn.x[i][j][k];
+
+                zt.x[i][j][k] = coeff * ztn.x[i][j][k];
+                zr.x[i][j][k] = coeff * zrn.x[i][j][k];
+                zu.x[i][j][k] = coeff * zun.x[i][j][k];
+                zv.x[i][j][k] = coeff * zvn.x[i][j][k];
+                zw.x[i][j][k] = coeff * zwn.x[i][j][k];
+                zc.x[i][j][k] = coeff * zcn.x[i][j][k];
+            }
+        }
+    }
+}
+/*
+*
+*/
+void cImpactModel::MachNumber(){
+    cout << endl << "      ASTIM: MachNumber begin ......................." << endl;
+
+    // 1 MPa = 1e6 Pa = 1e4 hPa.  p (MPa) → p (hPa) via *1e4 so it can be
+    // added to p_stat_bg, which is stored in hPa.
+    constexpr double MPa_to_hPa = 1.0e4;
+
+    #pragma omp parallel for
+    for(int i = 0; i < im; i++){
+        for(int j = 0; j < jm; j++){
+            for(int k = 0; k < km; k++){
+
+                velocity.x[i][j][k] = sqrt(u.x[i][j][k] * u.x[i][j][k]
+                                         + v.x[i][j][k] * v.x[i][j][k]
+                                         + w.x[i][j][k] * w.x[i][j][k]) * a_0;  // |V| in m/s
+
+                speed_sound.x[i][j][k] = sqrt(kappa * R_air * fabs(t.x[i][j][k] * t_0));
+
+                Mach.x[i][j][k] = velocity.x[i][j][k]/speed_sound.x[i][j][k];
+
+                p.x[i][j][k] = 1.0e-6 * speed_sound.x[i][j][k]
+                    * speed_sound.x[i][j][k] * r.x[i][j][k] * r_0 / kappa;  // p = ρc²/γ in MPa
+
+                // Live total fields, mirroring how t already carries the full
+                // temperature: rebuild rho and p_stat each iteration as the
+                // hydrostatic background plus the perturbation. This stops
+                // them from "vanishing" — i.e. lagging behind as the impact
+                // wave moves through — and makes them comparable to t.
+
+                rho.x[i][j][k]    = rho_bg.x[i][j][k]    + r.x[i][j][k] * r_0;
+
+                p_stat.x[i][j][k] = p_stat_bg.x[i][j][k] + p.x[i][j][k] * MPa_to_hPa;
+            }  // end k
+        }  // end j
+    }  // end i
+
+    cout << "      ASTIM: MachNumber end ......................." << endl;
+    return;
+}
+/*
+*
+*/
+void cImpactModel::ValueLimitationImp(){
+    cout << endl << "      ValueLimitationImp begin" << endl;
+// class element for the limitation of flow properties, to avoid unwanted growth around geometrical singularities
+
+    // r: hard-floored at 0 — perturbation density may not go below background.
+    //    This drops the post-shock rarefaction tail (per user request) but
+    //    eliminates the negative-r cells that appeared after ~300 stable
+    //    iterations from numerical undershoot near the wavefront. The (1 + r)
+    //    factor in the momentum equations stays well-conditioned for free.
+    // |u|, |v|, |w|: cap at Mach 5 (non-dim, since velocities are scaled by a_0).
+    //    This is well above any physical wind in the run but below the values
+    //    that explicit Euler hits when the pressure-gradient / advection
+    //    feedback loop runs away.
+    // NB! Plain `if(x > MAX)` never fires for x = NaN, so the bounds checks
+    //     below cannot remove NaN/Inf. We sanitise first by replacing any
+    //     non-finite cell with a safe default, then clamp.
+//    constexpr double R_MIN  = 0.0;
+    constexpr double R_MIN  = -0.5;// Lower strength — pass e.g. 0.5 to damp_wiggles. 
+                                   // Per-pass 2-Δx damping drops from 1.0 to 0.5 (still strong) but L≥16 damping drops by an order of magnitude.
+    constexpr double R_MAX  = 10.0;
+    constexpr double V_CAP  = 5.0;
+    constexpr double T_MIN  = 0.1;
+    // Time-derivative shadows: separate, tighter cap. These are dq/dt (rates),
+    // not velocities, and the zr/zt → ft/fr → zr/zt chain through the RK
+    // forcings can blow them up well before the primary fields hit V_CAP.
+    constexpr double Z_CAP  = 1.0;
+
+    auto sanitize = [](double v, double fallback){
+        return std::isfinite(v) ? v : fallback;
+    };
+    auto clamp = [](double v, double lo, double hi){
+        if(v < lo) return lo;
+        if(v > hi) return hi;
+        return v;
+    };
+
+    #pragma omp parallel for
+    for(int k = 0; k < km; k++){
+        for(int j = 0; j < jm; j++){
+            for(int i = 0; i < im; i++){
+                t.x[i][j][k] = clamp(sanitize(t.x[i][j][k], 1.0),    T_MIN,  10.0);
+                r.x[i][j][k] = clamp(sanitize(r.x[i][j][k], 0.0),    R_MIN,  R_MAX);
+                c.x[i][j][k] = clamp(sanitize(c.x[i][j][k], 0.0),    0.0,    1.0);
+                u.x[i][j][k] = clamp(sanitize(u.x[i][j][k], 0.0),   -V_CAP,  V_CAP);
+                v.x[i][j][k] = clamp(sanitize(v.x[i][j][k], 0.0),   -V_CAP,  V_CAP);
+                w.x[i][j][k] = clamp(sanitize(w.x[i][j][k], 0.0),   -V_CAP,  V_CAP);
+
+                // The z* time-derivative shadows feed straight back into the
+                // next RK substage, so they need scrubbing too — otherwise a
+                // single Inf there immediately re-poisons every primary field.
+                // Tighter cap (Z_CAP) than the velocity cap because zr / zt
+                // were observed to grow extremely under asymmetric advection
+                // before hitting the looser V_CAP.
+                zt.x[i][j][k] = clamp(sanitize(zt.x[i][j][k], 0.0), -Z_CAP,  Z_CAP);
+                zr.x[i][j][k] = clamp(sanitize(zr.x[i][j][k], 0.0), -Z_CAP,  Z_CAP);
+                zu.x[i][j][k] = clamp(sanitize(zu.x[i][j][k], 0.0), -Z_CAP,  Z_CAP);
+                zv.x[i][j][k] = clamp(sanitize(zv.x[i][j][k], 0.0), -Z_CAP,  Z_CAP);
+                zw.x[i][j][k] = clamp(sanitize(zw.x[i][j][k], 0.0), -Z_CAP,  Z_CAP);
+                zc.x[i][j][k] = clamp(sanitize(zc.x[i][j][k], 0.0), -Z_CAP,  Z_CAP);
+            }
+        }
+    }
+
+    cout << "      ValueLimitationImp end" << endl;
+    return;
+}

@@ -1,0 +1,794 @@
+/*
+ * Asteroid Impact Model (ASTIM)
+ * Standalone Runge-Kutta solver class for the impact model.
+ * Declared as friend of cImpactModel so it may access all private members
+ * through the stored reference.
+ *
+ * This is a header-only file: it contains the SolutionProcedureImp class and all
+ * inline method bodies. Modeled on BC_Imp.h.
+ *
+ * The 4-stage Runge-Kutta integrator advances 6 coupled 2nd-order ODEs
+ * (t, r, u, v, w, c) plus their first-time-derivatives (zt, zr, zu, zv, zw, zc).
+ * Per-cell coefficients K_*, K_d*, and forcing f_* are recomputed at each
+ * sub-stage by RK_RHS, which approximates ~150 first-, second-, and mixed
+ * spatial derivatives in spherical coordinates.
+*/
+
+#pragma once
+
+#include <chrono>
+#include <cstdio>
+#include <iostream>
+#include <cmath>
+
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
+class cImpactModel;
+class Array;
+
+using namespace std;
+
+// =============================================================================
+// MUSCL slope-limited upwind first derivative (minmod limiter).
+//
+// For the 1st-order space derivatives that participate in the advection of the
+// state (u · ∂q/∂r etc.), centered differences are non-dissipative and let
+// 2-Δx oscillations grow at steep fronts when the base flow advects them
+// asymmetrically. We replace them with a minmod-limited 2nd-order upwind
+// reconstruction:
+//
+//   slope_i = minmod(q[i] - q[i-1], q[i+1] - q[i])
+//   ∂q/∂x ≈ ((q_i + 0.5·slope_i) - (q_{i-1} + 0.5·slope_{i-1})) / dx     (u ≥ 0)
+//   ∂q/∂x ≈ ((q_{i+1} - 0.5·slope_{i+1}) - (q_i - 0.5·slope_i)) / dx     (u <  0)
+//
+// 2nd-order spatial derivatives stay centered — they enter as Laplacian-like
+// terms and benefit from the centered accuracy.
+//
+// Caveat: this code stores its equations in 2nd-order-in-time form, not the
+// canonical 1st-order conservation form for which MUSCL was designed. So the
+// upwinding here is applied to the 1st-order spatial derivatives only; it is
+// *not* a flux-limited finite-volume scheme. The stability gain comes from
+// killing the centered-difference odd-even decoupling at steep fronts when
+// asymmetric advection (e.g. use_basic_circulation = true) drives the wave.
+// =============================================================================
+static inline double minmod(double a, double b) {
+    if (a * b <= 0.0) return 0.0;
+    return std::fabs(a) < std::fabs(b) ? a : b;
+}
+
+static inline double muscl_dq(double qm2, double qm1, double q0, double qp1, double qp2,
+                               double u, double dx) {
+    const double slope_m1 = minmod(qm1 - qm2, q0  - qm1);
+    const double slope_0  = minmod(q0  - qm1, qp1 - q0);
+    const double slope_p1 = minmod(qp1 - q0,  qp2 - qp1);
+    if (u >= 0.0) {
+        return ((q0  + 0.5 * slope_0)  - (qm1 + 0.5 * slope_m1)) / dx;
+    } else {
+        return ((qp1 - 0.5 * slope_p1) - (q0  - 0.5 * slope_0))  / dx;
+    }
+}
+
+class SolutionProcedureImp {
+public:
+
+    explicit SolutionProcedureImp(cImpactModel& model) : m(model) {}
+
+    // Drives the full 4-stage RK update for all interior cells, then calls
+    // restoreVariables(1.0) to copy the new state back into the working arrays.
+    void run();
+
+private:
+
+    cImpactModel& m;
+
+    // Computes the per-cell coefficient and forcing arrays
+    // (K_t..K_c, K_dt..K_dc, ft..fc) at index (i,j,k). Reads the current
+    // state of t/r/u/v/w/c/zt/zr/zu/zv/zw/zc and their neighbours.
+    void RK_RHS(int i, int j, int k);
+};
+
+
+// -----------------------------------------------------------------------
+// Inline implementation  (header-only, like BC_Imp.h)
+// -----------------------------------------------------------------------
+#include "cImpactModel.h"
+
+
+// =============================================================================
+// RK_RHS — recompute per-cell coefficient and forcing arrays at (i, j, k).
+// Reads the current state of t/r/u/v/w/c/zt/zr/zu/zv/zw/zc and writes
+// K_t..K_c, K_dt..K_dc, and ft..fc at [i][j][k] only.
+// =============================================================================
+inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
+    double dudr, dudthe, dudphi,
+        dvdr, dvdthe, dvdphi,
+        dwdr, dwdthe, dwdphi,
+        drdr, drdthe, drdphi,
+        dtdr, dtdthe, dtdphi,
+        dcdr, dcdthe, dcdphi;
+    double d2udr2, d2udthe2, d2udphi2,
+        d2vdr2, d2vdthe2, d2vdphi2,
+        d2wdr2, d2wdthe2, d2wdphi2,
+        d2rdr2, d2rdthe2, d2rdphi2,
+        d2tdr2, d2tdthe2, d2tdphi2,
+        d2cdr2, d2cdthe2, d2cdphi2;
+    double d2udrdthe, d2udrdphi, d2udthedphi,
+        d2vdrdthe, d2vdrdphi, d2vdthedphi,
+        d2wdrdthe, d2wdrdphi, d2wdthedphi,
+        d2tdrdthe, d2tdrdphi, d2tdthedphi,
+        d2rdrdthe, d2rdrdphi, d2rdthedphi,
+        d2cdrdthe, d2cdrdphi, d2cdthedphi;
+    double d2udrdt, d2udthedt, d2udphidt,
+        d2vdrdt, d2vdthedt, d2vdphidt,
+        d2wdrdt, d2wdthedt, d2wdphidt,
+        d2tdrdt, d2tdthedt, d2tdphidt,
+        d2rdrdt, d2rdthedt, d2rdphidt,
+        d2cdrdt, d2cdthedt, d2cdphidt;
+
+    double dudt, dvdt, dwdt, drdt, dtdt, dcdt;
+
+    const double dr   = m.dr;
+    const double dthe = m.dthe;
+    const double dphi = m.dphi;
+
+    double dr2 = dr * dr;
+    double dthe2 = dthe * dthe;
+    double dphi2 = dphi * dphi;
+    double rm = m.rad.z[i];
+    double rm2 = rm * rm;
+//    double sinthe = sin(m.the.z[j]);
+    double sinthe = std::max(0.4, sin(m.the.z[j]));
+    double sinthe2 = sinthe * sinthe;
+    double costhe = cos(m.the.z[j]);
+    double tathe = tan(m.the.z[j]);
+    double cotthe = cos(m.the.z[j])/sin(m.the.z[j]);
+    double rmsinthe = rm * sinthe;
+    double rmtathe = rm * tathe;
+    // Floor (1 + r) so the ~12 divisions by r_c below cannot explode if a
+    // mid-substage state has r ≤ -1. ValueLimitationImp clamps r at the end
+    // of each step, but during the RK substages r is updated in-place and may
+    // briefly leave its safe range — without this floor a single bad cell
+    // contaminates the whole step via Inf.
+    double r_c = 1.0 + m.r.x[i][j][k];
+//    if(!std::isfinite(r_c) || r_c < 0.1) r_c = 0.1;
+//    double a2 = 1.0;
+    double a2 = m.t.x[i][j][k];
+
+
+
+/*
+// preparation of 1. order space derivatives — MUSCL slope-limited upwind
+// where the 5-point stencil fits, centered fallback at the radial / lateral /
+// longitudinal edges (i = 1, im-2 etc.) so we never index out of bounds.
+// Upwinding uses the local advecting velocity component for each direction:
+// u for r-derivatives, v for θ-derivatives, w for φ-derivatives.
+    const bool wide_r   = (i >= 2 && i <= m.im - 3);
+    const bool wide_the = (j >= 2 && j <= m.jm - 3);
+    const bool wide_phi = (k >= 2 && k <= m.km - 3);
+
+    const double u_loc = m.u.x[i][j][k];
+    const double v_loc = m.v.x[i][j][k];
+    const double w_loc = m.w.x[i][j][k];
+
+    auto dq_r = [&](Array& q, double vel) -> double {
+        if (wide_r) {
+            return muscl_dq(q.x[i-2][j][k], q.x[i-1][j][k], q.x[i][j][k],
+                            q.x[i+1][j][k], q.x[i+2][j][k], vel, dr);
+        }
+        return (q.x[i+1][j][k] - q.x[i-1][j][k]) / (2.0 * dr);
+    };
+    auto dq_the = [&](Array& q, double vel) -> double {
+        if (wide_the) {
+            return muscl_dq(q.x[i][j-2][k], q.x[i][j-1][k], q.x[i][j][k],
+                            q.x[i][j+1][k], q.x[i][j+2][k], vel, dthe);
+        }
+        return (q.x[i][j+1][k] - q.x[i][j-1][k]) / (2.0 * dthe);
+    };
+    auto dq_phi = [&](Array& q, double vel) -> double {
+        if (wide_phi) {
+            return muscl_dq(q.x[i][j][k-2], q.x[i][j][k-1], q.x[i][j][k],
+                            q.x[i][j][k+1], q.x[i][j][k+2], vel, dphi);
+        }
+        return (q.x[i][j][k+1] - q.x[i][j][k-1]) / (2.0 * dphi);
+    };
+
+    dtdr = dq_r(m.t, u_loc);
+    drdr = dq_r(m.r, u_loc);
+    dudr = dq_r(m.u, u_loc);
+    dvdr = dq_r(m.v, u_loc);
+    dwdr = dq_r(m.w, u_loc);
+    dcdr = dq_r(m.c, u_loc);
+
+    dtdthe = dq_the(m.t, v_loc);
+    drdthe = dq_the(m.r, v_loc);
+    dudthe = dq_the(m.u, v_loc);
+    dvdthe = dq_the(m.v, v_loc);
+    dwdthe = dq_the(m.w, v_loc);
+    dcdthe = dq_the(m.c, v_loc);
+
+    dtdphi = dq_phi(m.t, w_loc);
+    drdphi = dq_phi(m.r, w_loc);
+    dudphi = dq_phi(m.u, w_loc);
+    dvdphi = dq_phi(m.v, w_loc);
+    dwdphi = dq_phi(m.w, w_loc);
+    dcdphi = dq_phi(m.c, w_loc);
+*/
+
+
+// preparation of 1. order space derivatives
+    dtdr = (m.t.x[i+1][j][k] - m.t.x[i-1][j][k])/(2.0 * dr);
+    drdr = (m.r.x[i+1][j][k] - m.r.x[i-1][j][k])/(2.0 * dr);
+    dudr = (m.u.x[i+1][j][k] - m.u.x[i-1][j][k])/(2.0 * dr);
+    dvdr = (m.v.x[i+1][j][k] - m.v.x[i-1][j][k])/(2.0 * dr);
+    dwdr = (m.w.x[i+1][j][k] - m.w.x[i-1][j][k])/(2.0 * dr);
+    dcdr = (m.c.x[i+1][j][k] - m.c.x[i-1][j][k])/(2.0 * dr);
+
+    dtdthe = (m.t.x[i][j+1][k] - m.t.x[i][j-1][k])/(2.0 * dthe);
+    drdthe = (m.r.x[i][j+1][k] - m.r.x[i][j-1][k])/(2.0 * dthe);
+    dudthe = (m.u.x[i][j+1][k] - m.u.x[i][j-1][k])/(2.0 * dthe);
+    dvdthe = (m.v.x[i][j+1][k] - m.v.x[i][j-1][k])/(2.0 * dthe);
+    dwdthe = (m.w.x[i][j+1][k] - m.w.x[i][j-1][k])/(2.0 * dthe);
+    dcdthe = (m.c.x[i][j+1][k] - m.c.x[i][j-1][k])/(2.0 * dthe);
+
+    dtdphi = (m.t.x[i][j][k+1] - m.t.x[i][j][k-1])/(2.0 * dphi);
+    drdphi = (m.r.x[i][j][k+1] - m.r.x[i][j][k-1])/(2.0 * dphi);
+    dudphi = (m.u.x[i][j][k+1] - m.u.x[i][j][k-1])/(2.0 * dphi);
+    dvdphi = (m.v.x[i][j][k+1] - m.v.x[i][j][k-1])/(2.0 * dphi);
+    dwdphi = (m.w.x[i][j][k+1] - m.w.x[i][j][k-1])/(2.0 * dphi);
+    dcdphi = (m.c.x[i][j][k+1] - m.c.x[i][j][k-1])/(2.0 * dphi);
+
+
+// preparation of 2. order space derivatives
+    d2tdr2 = (m.t.x[i+1][j][k] - 2.0 * m.t.x[i][j][k] + m.t.x[i-1][j][k])/dr2;
+    d2rdr2 = (m.r.x[i+1][j][k] - 2.0 * m.r.x[i][j][k] + m.r.x[i-1][j][k])/dr2;
+    d2udr2 = (m.u.x[i+1][j][k] - 2.0 * m.u.x[i][j][k] + m.u.x[i-1][j][k])/dr2;
+    d2vdr2 = (m.v.x[i+1][j][k] - 2.0 * m.v.x[i][j][k] + m.v.x[i-1][j][k])/dr2;
+    d2wdr2 = (m.w.x[i+1][j][k] - 2.0 * m.w.x[i][j][k] + m.w.x[i-1][j][k])/dr2;
+    d2cdr2 = (m.c.x[i+1][j][k] - 2.0 * m.c.x[i][j][k] + m.c.x[i-1][j][k])/dr2;
+
+    d2tdthe2 = (m.t.x[i][j+1][k] - 2.0 * m.t.x[i][j][k] + m.t.x[i][j-1][k])/dthe2;
+    d2rdthe2 = (m.r.x[i][j+1][k] - 2.0 * m.r.x[i][j][k] + m.r.x[i][j-1][k])/dthe2;
+    d2udthe2 = (m.u.x[i][j+1][k] - 2.0 * m.u.x[i][j][k] + m.u.x[i][j-1][k])/dthe2;
+    d2vdthe2 = (m.v.x[i][j+1][k] - 2.0 * m.v.x[i][j][k] + m.v.x[i][j-1][k])/dthe2;
+    d2wdthe2 = (m.w.x[i][j+1][k] - 2.0 * m.w.x[i][j][k] + m.w.x[i][j-1][k])/dthe2;
+    d2cdthe2 = (m.c.x[i][j+1][k] - 2.0 * m.c.x[i][j][k] + m.c.x[i][j-1][k])/dthe2;
+
+    d2tdphi2 = (m.t.x[i][j][k+1] - 2.0 * m.t.x[i][j][k] + m.t.x[i][j][k-1])/dphi2;
+    d2rdphi2 = (m.r.x[i][j][k+1] - 2.0 * m.r.x[i][j][k] + m.r.x[i][j][k-1])/dphi2;
+    d2udphi2 = (m.u.x[i][j][k+1] - 2.0 * m.u.x[i][j][k] + m.u.x[i][j][k-1])/dphi2;
+    d2vdphi2 = (m.v.x[i][j][k+1] - 2.0 * m.v.x[i][j][k] + m.v.x[i][j][k-1])/dphi2;
+    d2wdphi2 = (m.w.x[i][j][k+1] - 2.0 * m.w.x[i][j][k] + m.w.x[i][j][k-1])/dphi2;
+    d2cdphi2 = (m.c.x[i][j][k+1] - 2.0 * m.c.x[i][j][k] + m.c.x[i][j][k-1])/dphi2;
+
+// preparation of 2. order mixed space derivatives
+    d2tdrdthe = (m.t.x[i+1][j+1][k] + m.t.x[i-1][j-1][k]
+        - m.t.x[i+1][j-1][k] - m.t.x[i-1][j+1][k])/(4.0 * dr * dthe);
+    d2rdrdthe = (m.r.x[i+1][j+1][k] + m.r.x[i-1][j-1][k]
+        - m.r.x[i+1][j-1][k] - m.r.x[i-1][j+1][k])/(4.0 * dr * dthe);
+    d2udrdthe = (m.u.x[i+1][j+1][k] + m.u.x[i-1][j-1][k]
+        - m.u.x[i+1][j-1][k] - m.u.x[i-1][j+1][k])/(4.0 * dr * dthe);
+    d2vdrdthe = (m.v.x[i+1][j+1][k] + m.v.x[i-1][j-1][k]
+        - m.v.x[i+1][j-1][k] - m.v.x[i-1][j+1][k])/(4.0 * dr * dthe);
+    d2wdrdthe = (m.w.x[i+1][j+1][k] + m.w.x[i-1][j-1][k]
+        - m.w.x[i+1][j-1][k] - m.w.x[i-1][j+1][k])/(4.0 * dr * dthe);
+    d2cdrdthe = (m.c.x[i+1][j+1][k] + m.c.x[i-1][j-1][k]
+        - m.c.x[i+1][j-1][k] - m.c.x[i-1][j+1][k])/(4.0 * dr * dthe);
+
+    d2tdrdphi = (m.t.x[i+1][j][k+1] + m.t.x[i-1][j][k-1]
+        - m.t.x[i+1][j][k-1] - m.t.x[i-1][j][k+1])/(4.0 * dr * dphi);
+    d2rdrdphi = (m.r.x[i+1][j][k+1] + m.r.x[i-1][j][k-1]
+        - m.r.x[i+1][j][k-1] - m.r.x[i-1][j][k+1])/(4.0 * dr * dphi);
+    d2udrdphi = (m.u.x[i+1][j][k+1] + m.u.x[i-1][j][k-1]
+        - m.u.x[i+1][j][k-1] - m.u.x[i-1][j][k+1])/(4.0 * dr * dphi);
+    d2vdrdphi = (m.v.x[i+1][j][k+1] + m.v.x[i-1][j][k-1]
+        - m.v.x[i+1][j][k-1] - m.v.x[i-1][j][k+1])/(4.0 * dr * dphi);
+    d2wdrdphi = (m.w.x[i+1][j][k+1] + m.w.x[i-1][j][k-1]
+        - m.w.x[i+1][j][k-1] - m.w.x[i-1][j][k+1])/(4.0 * dr * dphi);
+    d2cdrdphi = (m.c.x[i+1][j][k+1] + m.c.x[i-1][j][k-1]
+        - m.c.x[i+1][j][k-1] - m.c.x[i-1][j][k+1])/(4.0 * dr * dphi);
+
+    d2tdthedphi = (m.t.x[i][j+1][k+1] + m.t.x[i][j-1][k-1]
+        - m.t.x[i][j+1][k-1] - m.t.x[i][j-1][k+1])/(4.0 * dthe * dphi);
+    d2rdthedphi = (m.r.x[i][j+1][k+1] + m.r.x[i][j-1][k-1]
+        - m.r.x[i][j+1][k-1] - m.r.x[i][j-1][k+1])/(4.0 * dthe * dphi);
+    d2udthedphi = (m.u.x[i][j+1][k+1] + m.u.x[i][j-1][k-1]
+        - m.u.x[i][j+1][k-1] - m.u.x[i][j-1][k+1])/(4.0 * dthe * dphi);
+    d2vdthedphi = (m.v.x[i][j+1][k+1] + m.v.x[i][j-1][k-1]
+        - m.v.x[i][j+1][k-1] - m.v.x[i][j-1][k+1])/(4.0 * dthe * dphi);
+    d2wdthedphi = (m.w.x[i][j+1][k+1] + m.w.x[i][j-1][k-1]
+        - m.w.x[i][j+1][k-1] - m.w.x[i][j-1][k+1])/(4.0 * dthe * dphi);
+    d2cdthedphi = (m.c.x[i][j+1][k+1] + m.c.x[i][j-1][k-1]
+        - m.c.x[i][j+1][k-1] - m.c.x[i][j-1][k+1])/(4.0 * dthe * dphi);
+
+// preparation of 2. order mixed time derivatives
+    d2tdrdt = - m.u.x[i][j][k] * d2tdr2 - m.v.x[i][j][k] * d2tdrdthe/rm
+            - m.w.x[i][j][k] * d2tdrdphi/rmsinthe
+            - dudr * dtdr
+            - (- m.v.x[i][j][k]/rm2 + dvdr/rm) * dtdthe
+            - (- m.w.x[i][j][k]/(rm2 * sinthe) + dwdr/rmsinthe) * dtdphi;
+    d2tdthedt = - m.u.x[i][j][k] * d2tdrdthe - m.v.x[i][j][k] * d2tdthe2/rm
+            - m.w.x[i][j][k] * d2tdthedphi/rmsinthe
+            - dudthe * dtdr - dvdthe * dtdthe/rm
+            - (- m.w.x[i][j][k] * costhe/(rm * sinthe2) + dwdthe/rmsinthe) * dtdphi;
+    d2tdphidt = - m.u.x[i][j][k] * d2tdrdphi - m.v.x[i][j][k] * d2tdthedphi/rm
+            - m.w.x[i][j][k] * d2tdphi2/rmsinthe
+            - dudphi * dtdr - dvdphi/rm * dtdthe
+            - dwdphi/rmsinthe * dtdphi;
+
+    d2rdrdt = - m.u.x[i][j][k] * d2rdr2 - m.v.x[i][j][k]/rm * d2rdrdthe
+            - m.w.x[i][j][k]/rmsinthe * d2rdrdphi
+            - (2.0 * m.u.x[i][j][k]/rm + 2.0 * dudr + m.v.x[i][j][k]/rmtathe
+            + dvdthe/rm + dwdphi/rmsinthe) * drdr
+            + (m.v.x[i][j][k]/rm2 - dvdr/rm) * drdthe
+            + (m.w.x[i][j][k]/(rm2 * sinthe) - dwdr/rmsinthe) * drdphi
+            - r_c * (d2udr2 + d2vdrdthe/rm + d2wdrdphi/rmsinthe)
+            + r_c/rm2 * (- 2.0 * rm * dudr - rm * dvdr/tathe + 2.0 * m.u.x[i][j][k]
+            + m.v.x[i][j][k]/tathe + dvdthe + dwdphi/sinthe);
+    d2rdthedt = - m.u.x[i][j][k] * d2rdrdthe - m.v.x[i][j][k]/rm * d2rdthe2
+            - m.w.x[i][j][k]/rmsinthe * d2rdthedphi
+            - (2.0 * m.u.x[i][j][k]/rm + dudr + m.v.x[i][j][k]/rmtathe
+            + dvdthe/rm + dwdphi/rmsinthe) * drdthe - dudthe * drdr
+            + (m.w.x[i][j][k] * costhe/(rm * sinthe2) - dwdthe/rmsinthe) * drdphi
+            - r_c * (d2udrdthe + d2vdthe2/rm + d2wdthedphi/rmsinthe)
+            - r_c/rm * (2.0 * dudthe + dvdthe/tathe - dwdphi * costhe/sinthe2
+            + m.v.x[i][j][k]/sinthe2 );
+    d2rdphidt = - m.u.x[i][j][k] * d2rdrdphi - m.v.x[i][j][k]/rm * d2rdthedphi
+            - m.w.x[i][j][k]/rmsinthe * d2rdphi2
+            - (2.0 * m.u.x[i][j][k]/rm + dudr + m.v.x[i][j][k]/rmtathe + dvdthe/rm
+            + 2.0 * dwdphi/rmsinthe) * drdphi
+            - dudphi * drdr - dvdphi/rm * drdthe
+            - r_c * (d2udrdphi + d2vdthedphi/rm + d2wdphi2/rmsinthe)
+            - r_c/rm * (2.0 * dudphi + dvdphi/tathe);
+
+    d2udrdt = - m.u.x[i][j][k] * d2udr2 - m.v.x[i][j][k] * d2udrdthe/rm
+            - m.w.x[i][j][k] * d2udrdphi/rmsinthe
+            - dudr * dudr + (m.v.x[i][j][k]/rm2 - dvdr/rm) * dudthe
+            + (m.w.x[i][j][k]/(rm2 * sinthe) - dwdr/rmsinthe) * dudphi
+            + 2.0/rm * (m.v.x[i][j][k] * dvdr + m.w.x[i][j][k] * dwdr)
+            - 1.0/rm2 * (m.v.x[i][j][k] * m.v.x[i][j][k] + m.w.x[i][j][k] * m.w.x[i][j][k])
+            - a2/r_c * (- d2rdr2 + 1.0/r_c * drdr * drdr);
+    d2udthedt = - m.u.x[i][j][k] * d2udrdthe - m.v.x[i][j][k] * d2udthe2/rm
+            - m.w.x[i][j][k] * d2udthedphi/rmsinthe
+            - dudthe * dudr - dvdthe * dudthe/rm - dwdthe * dudphi/rmsinthe
+            + 2.0/rm * (m.v.x[i][j][k] * dvdthe + m.w.x[i][j][k] * dwdthe)
+            + m.w.x[i][j][k] * costhe * dudphi/(rm * sinthe2)
+            - a2/r_c * (- d2rdrdthe + 1.0/r_c * drdr * drdthe);
+    d2udphidt = - m.u.x[i][j][k] * d2udrdphi - m.v.x[i][j][k] * d2udthedphi/rm
+            - m.w.x[i][j][k] * d2udphi2/rmsinthe
+            - dudphi * dudr - dvdphi * dudthe/rm - dwdphi * dudphi/rmsinthe
+            + 2.0/rm * (m.v.x[i][j][k] * dvdphi + m.w.x[i][j][k] * dwdphi)
+            - a2/r_c * (- d2rdrdphi + 1.0/r_c * drdr * drdphi);
+
+    d2vdrdt = - m.u.x[i][j][k] * d2vdr2 - m.v.x[i][j][k] * d2vdrdthe/rm
+            - m.w.x[i][j][k] * d2vdrdphi/rmsinthe
+            - (m.u.x[i][j][k]/rm + dudr) * dvdr
+            + (m.v.x[i][j][k]/rm - dvdr) * dvdthe/rm
+            + (m.w.x[i][j][k]/rm - dwdr) * dvdphi/rmsinthe
+            + (m.u.x[i][j][k]/rm - dudr) * m.v.x[i][j][k]/rm
+            - (m.w.x[i][j][k]/rm - 2.0 * dwdr) * m.w.x[i][j][k]/rm * cotthe
+            - a2/(r_c * rm) * (- d2rdrdthe + 1.0/r_c * drdr * drdthe + drdthe/rm);
+    d2vdthedt = - m.u.x[i][j][k] * d2vdrdthe - m.v.x[i][j][k] * d2vdthe2/rm
+            - m.w.x[i][j][k] * d2vdthedphi/rmsinthe
+            - dudthe * dvdr - (m.u.x[i][j][k] + dvdthe) * dvdthe/rm
+            - (- m.w.x[i][j][k]/tathe + dwdthe) * dvdphi/rmsinthe
+            - m.v.x[i][j][k]/rm * dudthe
+            - m.w.x[i][j][k] * m.w.x[i][j][k]/(rm * sinthe2)
+            + 2.0 * cotthe/rm * m.w.x[i][j][k] * dwdthe
+            - a2/(r_c * rm) * (- d2rdthe2 + 1.0/r_c * drdthe * drdthe);
+    d2vdphidt = - m.u.x[i][j][k] * d2vdrdphi - m.v.x[i][j][k] * d2vdthedphi/rm
+            - m.w.x[i][j][k] * d2vdphi2/rmsinthe
+            - dudphi * dvdr - dvdphi * dvdthe/rm
+            - (m.u.x[i][j][k]/rm + dwdphi/rmsinthe) * dvdphi
+            - m.v.x[i][j][k]/rm * dudphi
+            + 2.0 * m.w.x[i][j][k]/rm * cotthe * dwdphi
+            - a2/(r_c * rm) * (- d2rdthedphi + 1.0/r_c * drdthe * drdphi);
+
+    d2wdrdt = - m.u.x[i][j][k] * d2wdr2 - m.v.x[i][j][k] * d2wdrdthe/rm
+            - m.w.x[i][j][k] * d2wdrdphi/rmsinthe
+            - (m.v.x[i][j][k] * cotthe/rm + dudr + m.u.x[i][j][k]/rm) * dwdr
+            + (m.v.x[i][j][k]/rm2 - dvdr/rm) * dwdthe
+            + (m.w.x[i][j][k] - rm * dwdr) * dwdphi/(rm2 * sinthe)
+            - (dudr + cotthe * dvdr + m.v.x[i][j][k]/rm * cotthe) * m.w.x[i][j][k]/rm
+            - a2/(r_c * rmsinthe) * (- d2rdrdphi + 1.0/r_c * drdr * drdphi + drdphi/rm);
+    d2wdthedt = - m.u.x[i][j][k] * d2wdrdthe - m.v.x[i][j][k] * d2wdthe2/rm
+            - m.w.x[i][j][k] * d2wdthedphi/rmsinthe
+            - dudthe * dwdr - (m.u.x[i][j][k] + dvdthe
+            + m.v.x[i][j][k] * cotthe) * dwdthe/rm
+            + (m.w.x[i][j][k]/tathe - dwdthe) * dwdphi/rmsinthe
+            - m.w.x[i][j][k]/rm * dudthe
+            - m.w.x[i][j][k] * cotthe/rm * dvdthe
+            + m.v.x[i][j][k] * m.w.x[i][j][k]/(rm * sinthe2)
+            - a2/(r_c * rmsinthe) * (- d2rdthedphi
+            + 1.0/r_c * drdthe * drdphi + drdphi/tathe);
+    d2wdphidt = - m.u.x[i][j][k] * d2wdrdphi - m.v.x[i][j][k] * d2wdthedphi/rm
+            - m.w.x[i][j][k] * d2wdphi2/rmsinthe
+            - dudphi * dwdr - dvdphi * dwdthe/rm
+            - (m.u.x[i][j][k] + dwdphi/sinthe + m.v.x[i][j][k] * cotthe) * dwdphi/rm
+            - m.w.x[i][j][k]/rm * (dudphi + cotthe * dvdphi)
+            - a2/(r_c * rmsinthe) * (- d2rdphi2 + 1.0/r_c * drdphi * drdphi);
+
+
+    d2cdrdt = - m.u.x[i][j][k] * d2cdr2 - m.v.x[i][j][k] * d2cdrdthe/rm
+            - m.w.x[i][j][k] * d2cdrdphi/rmsinthe
+            - dudr * dcdr
+            - (- m.v.x[i][j][k]/rm2 + dvdr/rm) * dcdthe
+            - (- m.w.x[i][j][k]/(rm2 * sinthe) + dwdr/rmsinthe) * dcdphi;
+    d2cdthedt = - m.u.x[i][j][k] * d2cdrdthe - m.v.x[i][j][k] * d2cdthe2/rm
+            - m.w.x[i][j][k] * d2cdthedphi/rmsinthe
+            - dudthe * dcdr - dvdthe * dcdthe/rm
+            - (- m.w.x[i][j][k] * costhe/(rm * sinthe2) + dwdthe/rmsinthe) * dcdphi;
+    d2cdphidt = - m.u.x[i][j][k] * d2cdrdphi - m.v.x[i][j][k] * d2cdthedphi/rm
+            - m.w.x[i][j][k] * d2cdphi2/rmsinthe
+            - dudphi * dcdr - dvdphi/rm * dcdthe
+            - dwdphi/rmsinthe * dcdphi;
+
+// preparation for the 4-step Runge-Kutta solution scheme applied to a set of 2. order differential equations in time
+// set of equations:
+//          d²u/dt² + K_u * u + K_du * du/dt + fu = 0
+// zu = du/dt
+// dzu/dt = d²u/dt² =  - K_u * u - K_du * du/dt - fu
+
+    dtdt = m.zt.x[i][j][k];
+    drdt = m.zr.x[i][j][k];
+    dudt = m.zu.x[i][j][k];
+    dvdt = m.zv.x[i][j][k];
+    dwdt = m.zw.x[i][j][k];
+    dcdt = m.zc.x[i][j][k];
+
+// coefficients of the variables
+    m.K_t.x[i][j][k] = 0.0;
+    m.K_r.x[i][j][k] = d2udrdt + d2vdthedt/rm + d2wdphidt/rmsinthe;
+    m.K_u.x[i][j][k] = d2udrdt;
+    m.K_v.x[i][j][k] = d2vdthedt/rm;
+    m.K_w.x[i][j][k] = d2wdphidt/rmsinthe;
+    m.K_c.x[i][j][k] = 0.0;
+
+// coefficient of 1.order time derivative of the variables
+    m.K_dt.x[i][j][k] = 0.0;
+    m.K_dr.x[i][j][k] = 2.0 * m.u.x[i][j][k]/rm + dudr
+                        + m.v.x[i][j][k]/rmtathe
+                        + dvdthe/rm + dwdphi/rmsinthe;
+    m.K_du.x[i][j][k] = dudr;
+    m.K_dv.x[i][j][k] = dvdthe/rm + m.u.x[i][j][k]/rm;
+    m.K_dw.x[i][j][k] = dwdphi/rmsinthe + m.u.x[i][j][k]/rm + m.v.x[i][j][k] * cotthe/rm;
+    m.K_dc.x[i][j][k] = 0.0;
+
+    m.ft.x[i][j][k] =
+        dtdr * dudt
+        + dtdthe/rm * dvdt
+        + dtdphi/rmsinthe * dwdt
+        + m.u.x[i][j][k] * d2tdrdt
+        + m.v.x[i][j][k]/rm * d2tdthedt
+        + m.w.x[i][j][k]/rmsinthe * d2tdphidt;
+
+    m.fr.x[i][j][k] =
+        d2udrdt + d2vdthedt/rm + d2wdphidt/rmsinthe
+        + m.u.x[i][j][k] * d2rdrdt
+        + m.v.x[i][j][k]/rm * d2rdthedt
+        + m.w.x[i][j][k]/rmsinthe * d2rdphidt
+        + (2.0 * r_c/rm + drdr) * dudt
+        + (r_c/rmtathe + drdthe/rm) * dvdt
+        + drdphi/rmsinthe * dwdt;
+/*
+    // ------------------------------------------------------------------
+    // Artificial Laplacian viscosity (final formulation).
+    //
+    // Two channels:
+    //
+    //   STATE SPREADING — for r and t.
+    //     We add  ν·∇²·q  directly to the forcing (not to ∇²·zq). In this
+    //     2nd-order-in-time scheme this is dimensionally a wave equation
+    //     for q at sound speed √ν, not Fickian diffusion — but that's
+    //     exactly what spreads the steep central gradients each step and
+    //     prevents the pressure-gradient transient from feeding back into u.
+    //     The "proper" diffusion-of-zq form acts only on the rate of q,
+    //     too slow for the central feedback; it let zt explode at n=1.
+    //
+    //   KINEMATIC VISCOSITY — for u, v, w.
+    //     We subtract ν·∇²·zq from fq (proper diffusion of dq/dt). This
+    //     dissipates kinetic energy at steep velocity gradients without
+    //     adding extra dispersion to u itself.
+    //
+    // POLAR WEIGHTING:
+    //   The Laplacian's φ-component has a 1/sin²(θ) factor that blows up
+    //   to ~3300 at 89°. Tiny inconsistencies in q between j=179 and the
+    //   pole row j=180 (set by bcTheta to the longitudinal mean) become
+    //   huge spurious diffusion contributions at the polar boundary. We
+    //   multiply every diffusion term by sin(θ) so it vanishes at the
+    //   poles and is full strength at the equator. Without this weighting,
+    //   zt explodes at the antipode (89°S) at n=1.
+    //
+    // Diffusion CFL: ν · dt / dx² < 0.5. With dx_min ≈ dthe ≈ 0.0175 and
+    // dt = 1e-4 the cap is ≈ 1.5. nu_vel = 0.05 and nu_state = 0.01 stay
+    // well within margin. Tune nu_state DOWN if r over-diffuses, nu_vel
+    // UP if u still grows at the centre.
+    // ------------------------------------------------------------------
+    constexpr double nu_vel   = 0.05;                                   // wave-eq dispersion on (u, v, w) z-form (kin. visc.)
+    constexpr double nu_state = 0.01;                                   // wave-eq dispersion on (r, t)
+    const double pole_w = sinthe;                                       // sin(θ): 1 at equator, 0 at poles
+
+    const double inv_rm2sin2 = 1.0 / (rm2 * sinthe2);
+
+    auto laplacian = [&](Array& q) -> double {
+        const double d2dr   = (q.x[i+1][j][k] - 2.0*q.x[i][j][k] + q.x[i-1][j][k]) / dr2;
+        const double d2dthe = (q.x[i][j+1][k] - 2.0*q.x[i][j][k] + q.x[i][j-1][k]) / dthe2;
+        const double d2dphi = (q.x[i][j][k+1] - 2.0*q.x[i][j][k] + q.x[i][j][k-1]) / dphi2;
+        return d2dr + d2dthe / rm2 + d2dphi * inv_rm2sin2;
+    };
+
+    // State spreading on r, t — Laplacian of the state itself (wave-eq form).
+    m.fr.x[i][j][k] -= pole_w * nu_state * laplacian(m.r);
+    m.ft.x[i][j][k] -= pole_w * nu_state * laplacian(m.t);
+*/
+
+
+    m.fu.x[i][j][k] =
+        (dudthe/rm - 2.0 * m.v.x[i][j][k]/rm) * dvdt
+        + (dudphi/rmsinthe - 2.0/rm * m.w.x[i][j][k]) * dwdt
+        + m.v.x[i][j][k]/rm * d2udthedt
+        + m.w.x[i][j][k]/rmsinthe * d2udphidt
+        + a2/r_c * d2rdrdt
+        - a2/(r_c * r_c) * drdr * drdt;
+
+    m.fv.x[i][j][k] =
+        (dvdr + m.v.x[i][j][k]/rm) * dudt
+        + (dvdphi/rmsinthe - 2.0 * m.w.x[i][j][k] * cotthe/rm) * dwdt
+        + m.u.x[i][j][k] * d2vdrdt
+        + m.w.x[i][j][k]/rmsinthe * d2vdphidt
+        + a2/(r_c * rm) * d2rdthedt
+        - a2/(r_c * r_c * rm) * drdthe * drdt;
+
+    m.fw.x[i][j][k] =
+        (dwdr + m.w.x[i][j][k]/rm) * dudt
+        + (dwdthe/rm + m.w.x[i][j][k] * cotthe/rm) * dvdt
+        + m.u.x[i][j][k] * d2wdrdt + m.v.x[i][j][k]/rm * d2wdthedt
+        + a2/(r_c * rmsinthe) * d2rdphidt
+        - a2/(r_c * r_c * rmsinthe) * drdphi * drdt;
+
+    m.fc.x[i][j][k] =
+        dcdr * dudt
+        + dcdthe/rm * dvdt
+        + dcdphi/rmsinthe * dwdt
+        + m.u.x[i][j][k] * d2cdrdt
+        + m.v.x[i][j][k]/rm * d2cdthedt
+        + m.w.x[i][j][k]/rmsinthe * d2cdphidt;
+/*
+    // Velocity (u, v, w) diffusion — kinematic viscosity (proper diffusion-of-z
+    // form). Applied after fu / fv / fw are set so the assignments above don't
+    // clobber it. Pole-weighted to avoid the 1/sin²(θ) blow-up.
+    m.fu.x[i][j][k] -= pole_w * nu_vel * laplacian(m.zu);
+    m.fv.x[i][j][k] -= pole_w * nu_vel * laplacian(m.zv);
+    m.fw.x[i][j][k] -= pole_w * nu_vel * laplacian(m.zw);
+*/
+}
+
+
+// =============================================================================
+// run() — drives the 4-stage Runge-Kutta integration over all interior cells.
+// Outer i-loop is parallelised; per-cell scratch (kt1..kc4, lt1..lc4, a*, az*)
+// is private per thread. Inside the loop body, RK_RHS is invoked between RK
+// substages to refresh the per-cell coefficient arrays K_*/K_d*/f_*.
+// =============================================================================
+inline void SolutionProcedureImp::run(){
+    cout << endl << "      ASTIM: solveRungeKutta begin ......................." << endl;
+
+    const int im = 41, jm = 181, km = 361;
+    const double dt = m.dt;
+
+    auto begin = std::chrono::high_resolution_clock::now();
+
+    #pragma omp parallel for schedule(static)
+    for(int i = 1; i < im-1; i++){
+
+        // 4-step Runge-Kutta method for 2. order ODEs (per-thread scratch)
+        double kt1, kt2, kt3, kt4, lt1, lt2, lt3, lt4,
+            kr1, kr2, kr3, kr4, lr1, lr2, lr3, lr4,
+            ku1, ku2, ku3, ku4, lu1, lu2, lu3, lu4,
+            kv1, kv2, kv3, kv4, lv1, lv2, lv3, lv4,
+            kw1, kw2, kw3, kw4, lw1, lw2, lw3, lw4,
+            kc1, kc2, kc3, kc4, lc1, lc2, lc3, lc4;
+
+        double at, ar, au, av, aw, ac, azt, azr, azu, azv, azw, azc;
+
+        for(int j = 1; j < jm-1; j++){
+            for(int k = 1; k < km-1; k++){
+
+// keeping constant the variables of the last time step
+                at = m.t.x[i][j][k];
+                ar = m.r.x[i][j][k];
+                au = m.u.x[i][j][k];
+                av = m.v.x[i][j][k];
+                aw = m.w.x[i][j][k];
+                ac = m.c.x[i][j][k];
+
+                azt = m.zt.x[i][j][k];
+                azr = m.zr.x[i][j][k];
+                azu = m.zu.x[i][j][k];
+                azv = m.zv.x[i][j][k];
+                azw = m.zw.x[i][j][k];
+                azc = m.zc.x[i][j][k];
+
+// 1. Runge-Kutta step
+                kt1 = azt;
+                kr1 = azr;
+                ku1 = azu;
+                kv1 = azv;
+                kw1 = azw;
+                kc1 = azc;
+
+                lt1 = - m.K_t.x[i][j][k] * at
+                    - m.K_dt.x[i][j][k] * azt - m.ft.x[i][j][k];
+                lr1 = - m.K_r.x[i][j][k] * ar
+                    - m.K_dr.x[i][j][k] * azr - m.fr.x[i][j][k];
+                lu1 = - m.K_u.x[i][j][k] * au
+                    - m.K_du.x[i][j][k] * azu - m.fu.x[i][j][k];
+                lv1 = - m.K_v.x[i][j][k] * av
+                    - m.K_dv.x[i][j][k] * azv - m.fv.x[i][j][k];
+                lw1 = - m.K_w.x[i][j][k] * aw
+                    - m.K_dw.x[i][j][k] * azw - m.fw.x[i][j][k];
+                lc1 = - m.K_c.x[i][j][k] * ac
+                    - m.K_dc.x[i][j][k] * azc - m.fc.x[i][j][k];
+
+// preparation of new right hand sides for the 2. time step
+                m.t.x[i][j][k] = at;
+                m.r.x[i][j][k] = ar;
+                m.u.x[i][j][k] = au;
+                m.v.x[i][j][k] = av;
+                m.w.x[i][j][k] = aw;
+                m.c.x[i][j][k] = ac;
+
+                m.zt.x[i][j][k] = azt;
+                m.zr.x[i][j][k] = azr;
+                m.zu.x[i][j][k] = azu;
+                m.zv.x[i][j][k] = azv;
+                m.zw.x[i][j][k] = azw;
+                m.zc.x[i][j][k] = azc;
+
+                RK_RHS(i, j, k);
+
+
+// 2. Runge-Kutta step
+                kt2 = azt + 0.5 * dt * lt1;
+                kr2 = azr + 0.5 * dt * lr1;
+                ku2 = azu + 0.5 * dt * lu1;
+                kv2 = azv + 0.5 * dt * lv1;
+                kw2 = azw + 0.5 * dt * lw1;
+                kc2 = azc + 0.5 * dt * lc1;
+
+                lt2 = - m.K_t.x[i][j][k] * (at + 0.5 * dt * kt1)
+                    - m.K_dt.x[i][j][k] * (azt + 0.5 * dt * lt1)
+                    - m.ft.x[i][j][k];
+                lr2 = - m.K_r.x[i][j][k] * (ar + 0.5 * dt * kr1)
+                    - m.K_dr.x[i][j][k] * (azr + 0.5 * dt * lr1)
+                    - m.fr.x[i][j][k];
+                lu2 = - m.K_u.x[i][j][k] * (au + 0.5 * dt * ku1)
+                    - m.K_du.x[i][j][k] * (azu + 0.5 * dt * lu1)
+                    - m.fu.x[i][j][k];
+                lv2 = - m.K_v.x[i][j][k] * (av + 0.5 * dt * kv1)
+                    - m.K_dv.x[i][j][k] * (azv + 0.5 * dt * lv1)
+                    - m.fv.x[i][j][k];
+                lw2 = - m.K_w.x[i][j][k] * (aw + 0.5 * dt * kw1)
+                    - m.K_dw.x[i][j][k] * (azw + 0.5 * dt * lw1)
+                    - m.fw.x[i][j][k];
+                lc2 = - m.K_c.x[i][j][k] * (ac + 0.5 * dt * kc1)
+                    - m.K_dc.x[i][j][k] * (azc + 0.5 * dt * lc1)
+                    - m.fc.x[i][j][k];
+
+// preparation of new right hand sides for the 3. time step
+                m.t.x[i][j][k] = at + 0.5 * dt * kt1;
+                m.r.x[i][j][k] = ar + 0.5 * dt * kr1;
+                m.u.x[i][j][k] = au + 0.5 * dt * ku1;
+                m.v.x[i][j][k] = av + 0.5 * dt * kv1;
+                m.w.x[i][j][k] = aw + 0.5 * dt * kw1;
+                m.c.x[i][j][k] = ac + 0.5 * dt * kc1;
+
+                m.zt.x[i][j][k] = azt + 0.5 * dt * lt1;
+                m.zr.x[i][j][k] = azr + 0.5 * dt * lr1;
+                m.zu.x[i][j][k] = azu + 0.5 * dt * lu1;
+                m.zv.x[i][j][k] = azv + 0.5 * dt * lv1;
+                m.zw.x[i][j][k] = azw + 0.5 * dt * lw1;
+                m.zc.x[i][j][k] = azc + 0.5 * dt * lc1;
+
+                RK_RHS(i, j, k);
+
+
+// 3. Runge-Kutta step
+                kt3 = azt + 0.5 * dt * lt2;
+                kr3 = azr + 0.5 * dt * lr2;
+                ku3 = azu + 0.5 * dt * lu2;
+                kv3 = azv + 0.5 * dt * lv2;
+                kw3 = azw + 0.5 * dt * lw2;
+                kc3 = azc + 0.5 * dt * lc2;
+
+                lt3 = - m.K_t.x[i][j][k] * (at + 0.5 * dt * kt2)
+                    - m.K_dt.x[i][j][k] * (azt + 0.5 * dt * lt2)
+                    - m.ft.x[i][j][k];
+                lr3 = - m.K_r.x[i][j][k] * (ar + 0.5 * dt * kr2)
+                    - m.K_dr.x[i][j][k] * (azr + 0.5 * dt * lr2)
+                    - m.fr.x[i][j][k];
+                lu3 = - m.K_u.x[i][j][k] * (au + 0.5 * dt * ku2)
+                    - m.K_du.x[i][j][k] * (azu + 0.5 * dt * lu2)
+                    - m.fu.x[i][j][k];
+                lv3 = - m.K_v.x[i][j][k] * (av + 0.5 * dt * kv2)
+                    - m.K_dv.x[i][j][k] * (azv + 0.5 * dt * lv2)
+                    - m.fv.x[i][j][k];
+                lw3 = - m.K_w.x[i][j][k] * (aw + 0.5 * dt * kw2)
+                    - m.K_dw.x[i][j][k] * (azw + 0.5 * dt * lw2)
+                    - m.fw.x[i][j][k];
+                lc3 = - m.K_c.x[i][j][k] * (ac + 0.5 * dt * kc2)
+                    - m.K_dc.x[i][j][k] * (azc + 0.5 * dt * lc2)
+                    - m.fc.x[i][j][k];
+
+// preparation of new right hand sides for the 4. time step
+                m.t.x[i][j][k] = at + 0.5 * dt * kt2;
+                m.r.x[i][j][k] = ar + 0.5 * dt * kr2;
+                m.u.x[i][j][k] = au + 0.5 * dt * ku2;
+                m.v.x[i][j][k] = av + 0.5 * dt * kv2;
+                m.w.x[i][j][k] = aw + 0.5 * dt * kw2;
+                m.c.x[i][j][k] = ac + 0.5 * dt * kc2;
+
+                m.zt.x[i][j][k] = azt + 0.5 * dt * lt2;
+                m.zr.x[i][j][k] = azr + 0.5 * dt * lr2;
+                m.zu.x[i][j][k] = azu + 0.5 * dt * lu2;
+                m.zv.x[i][j][k] = azv + 0.5 * dt * lv2;
+                m.zw.x[i][j][k] = azw + 0.5 * dt * lw2;
+                m.zc.x[i][j][k] = azc + 0.5 * dt * lc2;
+
+                RK_RHS(i, j, k);
+
+
+// 4. Runge-Kutta step, final results of the 4-step Runge-Kutta Method
+                kt4 = azt + dt * lt3;
+                kr4 = azr + dt * lr3;
+                ku4 = azu + dt * lu3;
+                kv4 = azv + dt * lv3;
+                kw4 = azw + dt * lw3;
+                kc4 = azc + dt * lc3;
+
+                lt4 = - m.K_t.x[i][j][k] * (at + dt * kt3)
+                    - m.K_dt.x[i][j][k] * (azt + dt * lt3)
+                    - m.ft.x[i][j][k];
+                lr4 = - m.K_r.x[i][j][k] * (ar + dt * kr3)
+                    - m.K_dr.x[i][j][k] * (azr + dt * lr3)
+                    - m.fr.x[i][j][k];
+                lu4 = - m.K_u.x[i][j][k] * (au + dt * ku3)
+                    - m.K_du.x[i][j][k] * (azu + dt * lu3)
+                    - m.fu.x[i][j][k];
+                lv4 = - m.K_v.x[i][j][k] * (av + dt * kv3)
+                    - m.K_dv.x[i][j][k] * (azv + dt * lv3)
+                    - m.fv.x[i][j][k];
+                lw4 = - m.K_w.x[i][j][k] * (aw + dt * kw3)
+                    - m.K_dw.x[i][j][k] * (azw + dt * lw3)
+                    - m.fw.x[i][j][k];
+                lc4 = - m.K_c.x[i][j][k] * (ac + dt * kc3)
+                    - m.K_dc.x[i][j][k] * (azc + dt * lc3)
+                    - m.fc.x[i][j][k];
+
+                m.tn.x[i][j][k] = at + dt/6.0 * (kt1 + 2.0 * kt2 + 2.0 * kt3 + kt4);
+                m.rn.x[i][j][k] = ar + dt/6.0 * (kr1 + 2.0 * kr2 + 2.0 * kr3 + kr4);
+                m.un.x[i][j][k] = au + dt/6.0 * (ku1 + 2.0 * ku2 + 2.0 * ku3 + ku4);
+                m.vn.x[i][j][k] = av + dt/6.0 * (kv1 + 2.0 * kv2 + 2.0 * kv3 + kv4);
+                m.wn.x[i][j][k] = aw + dt/6.0 * (kw1 + 2.0 * kw2 + 2.0 * kw3 + kw4);
+                m.cn.x[i][j][k] = ac + dt/6.0 * (kc1 + 2.0 * kc2 + 2.0 * kc3 + kc4);
+
+                m.ztn.x[i][j][k] = azt + dt/6.0 * (lt1 + 2.0 * lt2 + 2.0 * lt3 + lt4);
+                m.zrn.x[i][j][k] = azr + dt/6.0 * (lr1 + 2.0 * lr2 + 2.0 * lr3 + lr4);
+                m.zun.x[i][j][k] = azu + dt/6.0 * (lu1 + 2.0 * lu2 + 2.0 * lu3 + lu4);
+                m.zvn.x[i][j][k] = azv + dt/6.0 * (lv1 + 2.0 * lv2 + 2.0 * lv3 + lv4);
+                m.zwn.x[i][j][k] = azw + dt/6.0 * (lw1 + 2.0 * lw2 + 2.0 * lw3 + lw4);
+                m.zcn.x[i][j][k] = azc + dt/6.0 * (lc1 + 2.0 * lc2 + 2.0 * lc3 + lc4);
+
+            }
+        }
+    }
+
+    m.restoreVariables(1.0);
+
+    auto end = std::chrono::high_resolution_clock::now();
+    auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(end - begin);
+    printf(" time measured: %.3f seconds for solveRungeKutta\n", elapsed.count() * 1e-9);
+
+    cout << "      ASTIM: solveRungeKutta end ......................." << endl;
+}
