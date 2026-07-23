@@ -2,7 +2,13 @@
 # Builds everything: asteroid, Python interface and CLI interface
 
 CC     = /usr/lib/ggdb
-CFLAGS = -Wall -fPIC -std=c++11 -Ilib -Iasteroid -Itinyxml2 -fopenmp
+# -MMD -MP emit a .d file per object listing the headers it included, so a
+# change to a header (or to a param.py-generated .inc) rebuilds every object
+# that sees it. Without this, editing e.g. ImpactParams.h.inc relinked stale
+# objects against a changed cImpactModel layout: main() kept the old object
+# size on its stack while the constructor wrote the new members past the end,
+# which the stack protector caught only at exit.
+CFLAGS = -Wall -fPIC -std=c++11 -Ilib -Iasteroid -Itinyxml2 -fopenmp -MMD -MP
 
 # Common files for the shared lib (libastim.a)
 LIB_OBJ = lib/Array.o lib/Array_2D.o lib/Array_1D.o lib/Config.o lib/Utils.o lib/FFT.o
@@ -65,8 +71,12 @@ tinyxml2/%.o: tinyxml2/%.cpp
 %.o: %.cpp
 	$(CXX) $(CFLAGS) -c $<
 
+ALL_OBJ = $(LIB_OBJ) $(ASTIM_OBJ) $(XML_OBJ) $(ASTIM_CLI_OBJ)
+-include $(ALL_OBJ:.o=.d)
+
 .PHONY: clean
 clean:
 	\rm -vf $(LIB_OBJ) $(ASTIM_OBJ) $(XML_OBJ) $(ASTIM_CLI_OBJ) $(PARAM_OUTPUTS) yucatan libastim.a
+	\rm -vf $(ALL_OBJ:.o=.d)
 	\rm -vf python/*.so python/*.o python/pyastim.cpp
 	\rm -rf python/build/
