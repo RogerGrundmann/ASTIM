@@ -32,3 +32,6 @@ int nm;
 int nm_last;
 int n_print_max;
 int panorama_max;
+bool transfer_binary;
+bool transfer_exact;
+int checkpoint_interval;

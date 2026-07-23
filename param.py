@@ -23,6 +23,7 @@ def main():
 
 
 
+
         'asteroid': [
             ('L_atm', 'extension of the asteroid shell in m, 20000 m/40 steps = 500 m', 'double', 20000.0),
 
@@ -66,6 +67,23 @@ def main():
 
             ('n_print_max', 'number of time steps before printing results', 'int', 20),
             ('panorama_max', 'number of time steps before printing panorama', 'int', 100),
+
+# Restart (transfer) files. transfer_binary picks the format:
+#   true  -> [<bathymetry>]_ImpactSound_<n>.bin       binary, bit-exact, ~257 MB
+#   false -> [<bathymetry>]_ImpactSound_<n>.transfer  ASCII, 8 decimals, ~364 MB
+# <n> is the ABSOLUTE step, so successive runs leave a chain of restart points
+# instead of overwriting each other. ImpactSoundIn prefers .bin and falls back
+# to .transfer, so older ASCII restart files stay usable.
+# checkpoint_interval writes an extra restart file every N steps (0 = only at
+# the end of the run), so a long run can be resumed from an intermediate state
+# after a crash instead of from the start.
+# transfer_exact is a fallback: the RK coefficient arrays stopped being
+# carry-over state once SolutionProcedureImp evaluated RK_RHS before substage 1,
+# so the 12 prognostic fields now reproduce an uninterrupted run on their own.
+
+            ('transfer_binary', 'write restart files as binary .bin instead of ASCII .transfer', 'bool', True),
+            ('transfer_exact', 'also store the 18 RK coefficient arrays in the restart file (643 MB instead of 257 MB); not needed since RK_RHS is evaluated before substage 1', 'bool', False),
+            ('checkpoint_interval', 'write a restart file every N steps (0 = only at the end of the run)', 'int', 0),
 
        ]
     }

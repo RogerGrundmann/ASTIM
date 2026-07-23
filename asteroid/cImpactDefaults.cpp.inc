@@ -33,4 +33,7 @@ void cImpactModel::SetDefaultConfig() {
   nm_last = 100;
   n_print_max = 20;
   panorama_max = 100;
+  transfer_binary = true;
+  transfer_exact = false;
+  checkpoint_interval = 0;
 }

@@ -37,4 +37,7 @@
     Config::FillIntWithElement(elem_asteroid, "nm_last", nm_last);
     Config::FillIntWithElement(elem_asteroid, "n_print_max", n_print_max);
     Config::FillIntWithElement(elem_asteroid, "panorama_max", panorama_max);
+    Config::FillBoolWithElement(elem_asteroid, "transfer_binary", transfer_binary);
+    Config::FillBoolWithElement(elem_asteroid, "transfer_exact", transfer_exact);
+    Config::FillIntWithElement(elem_asteroid, "checkpoint_interval", checkpoint_interval);
   }

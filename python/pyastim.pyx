@@ -326,6 +326,33 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.panorama_max = <int> value
     
+    property transfer_binary:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.transfer_binary
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.transfer_binary = <bool> value
+    
+    property transfer_exact:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.transfer_exact
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.transfer_exact = <bool> value
+    
+    property checkpoint_interval:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.checkpoint_interval
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.checkpoint_interval = <int> value
+    
 
 
 

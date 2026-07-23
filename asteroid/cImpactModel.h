@@ -112,6 +112,11 @@ private:
     void paraview_vtk_zonal(string &bathymetry_name, int k_zonal, int n);
     void ImpactSoundIn(string &bathymetry_name, int n);
     void ImpactSoundOut(string &bathymetry_name, int n);
+    // Binary restart format (see IOFiles.cpp); selected by transfer_binary.
+    std::vector<Array*> transfer_fields();
+    std::vector<Array*> rk_state_fields();
+    void ImpactSoundOutBinary(const string &path, int n);
+    void ImpactSoundInBinary(const string &path);
     void writeData(std::string &bathymetry_name, string& filepath, int n);
     void initMsg();
     void print_welcome_msg();
