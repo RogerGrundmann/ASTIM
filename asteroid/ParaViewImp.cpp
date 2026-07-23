@@ -66,6 +66,41 @@ namespace ParaViewImpact{
         }
     }
 
+    // Perturbation helpers: write (a - b) * multiplier. The prognostic u/v/w
+    // carry the basic circulation and the impact response summed together, so
+    // the impact's effect on the global flow is invisible in the total whenever
+    // one of the two dominates. Subtracting the steady u_atm/v_atm/w_atm makes
+    // it a field in its own right.
+    void dump_radial_diff(const string &desc, Array &a, Array &b, double multiplier, int i, ofstream &f){
+        f << "SCALARS " << desc << " float " << 1 << endl;
+        f << "LOOKUP_TABLE default" << endl;
+        for(int j = 0; j < a.jm; j++){
+            for(int k = 0; k < a.km; k++){
+                f << ((a.x[i][j][k] - b.x[i][j][k]) * multiplier) << endl;
+            }
+        }
+    }
+
+    void dump_zonal_diff(const string &desc, Array &a, Array &b, double multiplier, int k, ofstream &f){
+        f << "SCALARS " << desc << " float " << 1 << endl;
+        f << "LOOKUP_TABLE default" << endl;
+        for(int i = 0; i < a.im; i++){
+            for(int j = 0; j < a.jm; j++){
+                f << ((a.x[i][j][k] - b.x[i][j][k]) * multiplier) << endl;
+            }
+        }
+    }
+
+    void dump_longal_diff(const string &desc, Array &a, Array &b, double multiplier, int j, ofstream &f){
+        f << "SCALARS " << desc << " float " << 1 << endl;
+        f << "LOOKUP_TABLE default" << endl;
+        for(int i = 0; i < a.im; i++){
+            for(int k = 0; k < a.km; k++){
+                f << ((a.x[i][j][k] - b.x[i][j][k]) * multiplier) << endl;
+            }
+        }
+    }
+
     void dump_longal(const string &desc, Array &a, double multiplier, int j, ofstream &f, double shift = 0.0){
         f << "SCALARS " << desc << " float " << 1 << endl;
         f << "LOOKUP_TABLE default" << endl;
@@ -229,6 +264,9 @@ void cImpactModel::paraview_vtk_radial(string &bathymetry_name,
     dump_radial("u_atm", u_atm, a_0, i_radial, Impact_vtk_radial_File);
     dump_radial("v_atm", v_atm, a_0, i_radial, Impact_vtk_radial_File);
     dump_radial("w_atm", w_atm, a_0, i_radial, Impact_vtk_radial_File);
+    dump_radial_diff("u_pert", u, u_atm, a_0, i_radial, Impact_vtk_radial_File);
+    dump_radial_diff("v_pert", v, v_atm, a_0, i_radial, Impact_vtk_radial_File);
+    dump_radial_diff("w_pert", w, w_atm, a_0, i_radial, Impact_vtk_radial_File);
     dump_radial("velocity", velocity, 1.0, i_radial, Impact_vtk_radial_File);   // already m/s from MachNumber
     dump_radial("speed_sound", speed_sound, 1.0, i_radial, Impact_vtk_radial_File);
     dump_radial("Mach_number", Mach, 1.0, i_radial, Impact_vtk_radial_File);
@@ -319,6 +357,9 @@ void cImpactModel::paraview_vtk_zonal(string &bathymetry_name,
     dump_zonal("u_atm", u_atm, a_0, k_zonal, Impact_vtk_zonal_File);
     dump_zonal("v_atm", v_atm, a_0, k_zonal, Impact_vtk_zonal_File);
     dump_zonal("w_atm", w_atm, a_0, k_zonal, Impact_vtk_zonal_File);
+    dump_zonal_diff("u_pert", u, u_atm, a_0, k_zonal, Impact_vtk_zonal_File);
+    dump_zonal_diff("v_pert", v, v_atm, a_0, k_zonal, Impact_vtk_zonal_File);
+    dump_zonal_diff("w_pert", w, w_atm, a_0, k_zonal, Impact_vtk_zonal_File);
     dump_zonal("velocity", velocity, 1.0, k_zonal, Impact_vtk_zonal_File);   // already m/s from MachNumber
     dump_zonal("speed_sound", speed_sound, 1.0, k_zonal, Impact_vtk_zonal_File);
     dump_zonal("Mach_number", Mach, 1.0, k_zonal, Impact_vtk_zonal_File);
@@ -375,6 +416,18 @@ void cImpactModel::paraview_vtk_zonal(string &bathymetry_name,
         for(int j = 0; j < jm; j++){
             Impact_vtk_zonal_File << u_atm.x[i][j][k_zonal] * a_0 * vert_exag << " "
                 << v_atm.x[i][j][k_zonal] * a_0 << " " << z << endl;
+        }
+    }
+
+    // Impact response alone: total minus the steady circulation, in the same
+    // aspect-corrected plot units. This is the field to look at when asking
+    // what the impact does TO the global flow.
+    Impact_vtk_zonal_File <<  "VECTORS u-v-Pert-plot float" << endl;
+    for(int i = 0; i < im; i++){
+        for(int j = 0; j < jm; j++){
+            Impact_vtk_zonal_File
+                << (u.x[i][j][k_zonal] - u_atm.x[i][j][k_zonal]) * a_0 * vert_exag << " "
+                << (v.x[i][j][k_zonal] - v_atm.x[i][j][k_zonal]) * a_0 << " " << z << endl;
         }
     }
 
@@ -438,6 +491,9 @@ void cImpactModel::paraview_vtk_longal(string &bathymetry_name,
     dump_longal("u_atm", u_atm, a_0, j_longal, Impact_vtk_longal_File);
     dump_longal("v_atm", v_atm, a_0, j_longal, Impact_vtk_longal_File);
     dump_longal("w_atm", w_atm, a_0, j_longal, Impact_vtk_longal_File);
+    dump_longal_diff("u_pert", u, u_atm, a_0, j_longal, Impact_vtk_longal_File);
+    dump_longal_diff("v_pert", v, v_atm, a_0, j_longal, Impact_vtk_longal_File);
+    dump_longal_diff("w_pert", w, w_atm, a_0, j_longal, Impact_vtk_longal_File);
     dump_longal("velocity", velocity, 1.0, j_longal, Impact_vtk_longal_File);   // already m/s from MachNumber
     dump_longal("speed_sound", speed_sound, 1.0, j_longal, Impact_vtk_longal_File);
     dump_longal("Mach_number", Mach, 1.0, j_longal, Impact_vtk_longal_File);
