@@ -6,6 +6,12 @@
  * a Hadley/Ferrel/polar cell pattern in (u, v, w) before the impact
  * disturbance, so the density bump is advected by the basic flow.
  *
+ * Coefficient set synced with ATOM_Precipitation d7e015f (via 24ff23a, 090421f):
+ * explicit 15deg trade nodes with the w diagonals split so they survive the
+ * interpolation, surface zonal-wind bands at observed magnitudes, and the
+ * stronger northern Hadley surface branch. The NH/SH asymmetry of the v_atm
+ * surface value at j=75/105 (4.0 vs 3.0) is inherited from ATOM as-is.
+ *
  * Differences from the ATOM version:
  *  - Uses a_0 (speed of sound) as the velocity scale instead of u_0,
  *    matching ASTIM's non-dimensionalisation (m.u, m.v, m.w are V/a_0).
@@ -47,30 +53,37 @@ public:
         init_u(m.u_atm,180);
 
         // initialise v_atm: tropopause and surface values per latitude
-        init_v_or_w(m.v_atm,  90,  0.0,  0.0);                              // equator
-        init_v_or_w(m.v_atm,   0,  0.5,  0.0);                              // northern polar cell
-        init_v_or_w(m.v_atm,  15,  0.5,  0.6);
-        init_v_or_w(m.v_atm, 180,  0.5,  0.0);                              // southern polar cell
-        init_v_or_w(m.v_atm, 165,  0.5,  0.6);
-        init_v_or_w(m.v_atm,  30, -0.2,  0.0);                              // northern Ferrel cell
-        init_v_or_w(m.v_atm,  45,  4.0, -1.5);
-        init_v_or_w(m.v_atm, 150, -0.2,  0.0);                              // southern Ferrel cell
-        init_v_or_w(m.v_atm, 135,  4.0, -1.5);
-        init_v_or_w(m.v_atm,  60,  0.0,  0.5);                              // northern Hadley cell
-        init_v_or_w(m.v_atm,  75, -3.0,  3.0);
-        init_v_or_w(m.v_atm, 120,  0.0,  0.5);                              // southern Hadley cell
-        init_v_or_w(m.v_atm, 105, -3.0,  3.0);
+        init_v_or_w(m.v_atm,  90,  0.0,  0.0);                              // lat:   0   equator
+        init_v_or_w(m.v_atm,   0,  0.5,  0.0);                              // lat:  90   northern polar cell
+        init_v_or_w(m.v_atm,  15,  0.5,  0.6);                              // lat:  75
+        init_v_or_w(m.v_atm, 180,  0.5,  0.0);                              // lat: -90   southern polar cell
+        init_v_or_w(m.v_atm, 165,  0.5,  0.6);                              // lat: -75
+        init_v_or_w(m.v_atm,  30, -0.2,  0.0);                              // lat:  60   northern Ferrel cell
+        init_v_or_w(m.v_atm,  45,  4.0, -1.5);                              // lat:  45
+        init_v_or_w(m.v_atm, 150, -0.2,  0.0);                              // lat: -60   southern Ferrel cell
+        init_v_or_w(m.v_atm, 135,  4.0, -1.5);                              // lat: -45
+        init_v_or_w(m.v_atm,  60,  0.0,  0.5);                              // lat:  30   northern Hadley cell
+        init_v_or_w(m.v_atm,  75, -3.0,  4.0);                              // lat:  15
+        init_v_or_w(m.v_atm, 120,  0.0,  0.5);                              // lat: -30   southern Hadley cell
+        init_v_or_w(m.v_atm, 105, -3.0,  3.0);                              // lat: -15
 
-        // initialise w_atm: tropopause and surface values per latitude
-        init_v_or_w(m.w_atm,  90, -3.0, -5.4);                              // equator
-        init_v_or_w(m.w_atm,   0,  0.0,  0.0);                              // northern polar cell
-        init_v_or_w(m.w_atm, 180,  0.0,  0.0);                              // southern polar cell
-        init_v_or_w(m.w_atm,  30, 10.0,  5.0);                              // northern Ferrel cell
-        init_v_or_w(m.w_atm, 150, 10.0,  5.0);                              // southern Ferrel cell
-        init_v_or_w(m.w_atm,  60, 30.0,  1.8);                              // northern Hadley cell
-        init_v_or_w(m.w_atm, 120, 30.0,  1.8);                              // southern Hadley cell
-        init_v_or_w(m.w_atm,  45, 15.0,  3.6);                              // northern Hadley cell max
-        init_v_or_w(m.w_atm, 135, 15.0,  3.6);                              // southern Hadley cell max
+        // initialise w_atm: tropopause and surface values per latitude.
+        // w is the ZONAL jet (East+). The SURFACE value (2nd coeff) reproduces the
+        // observed surface wind BANDS: trade EASTERLIES (w<0) through the
+        // tropics/subtropics (0-30deg, peak ~15deg), mid-latitude WESTERLIES (w>0)
+        // peaking ~45deg, then weakening poleward. The tropopause value (1st coeff)
+        // keeps the upper-level westerly jets (subtropical jet strongest at 30deg).
+        init_v_or_w(m.w_atm,  90, -3.0, -5.0);                              // lat:   0   easterly (equatorial)
+        init_v_or_w(m.w_atm,   0,  0.0,  0.0);                              // lat:  90   northern polar cell
+        init_v_or_w(m.w_atm, 180,  0.0,  0.0);                              // lat: -90   southern polar cell
+        init_v_or_w(m.w_atm,  30, 10.0,  6.0);                              // lat:  60   northern Ferrel, westerly
+        init_v_or_w(m.w_atm, 150, 10.0,  6.0);                              // lat: -60   southern Ferrel, westerly
+        init_v_or_w(m.w_atm,  60, 30.0, -1.0);                              // lat:  30   horse latitudes, weak easterly
+        init_v_or_w(m.w_atm, 120, 30.0, -1.0);                              // lat: -30   horse latitudes, weak easterly
+        init_v_or_w(m.w_atm,  45, 15.0, 10.0);                              // lat:  45   northern westerly max
+        init_v_or_w(m.w_atm, 135, 15.0, 10.0);                              // lat: -45   southern westerly max
+        init_v_or_w(m.w_atm,  75,  5.0, -7.0);                              // lat:  15   northern trade-easterly max
+        init_v_or_w(m.w_atm, 105,  5.0, -7.0);                              // lat: -15   southern trade-easterly max
 
         // forming diagonals — northern hemisphere
         form_diagonals(m.u_atm,  0,  30);
@@ -85,13 +98,15 @@ public:
         form_diagonals(m.v_atm, 45,  60);
 
         form_diagonals(m.u_atm, 60,  90);
-        form_diagonals(m.w_atm, 60,  90);
+        form_diagonals(m.w_atm, 60,  75);                                   // 30N->15N (trade node at j=75)
+        form_diagonals(m.w_atm, 75,  90);                                   // 15N->0
         form_diagonals(m.v_atm, 60,  75);
         form_diagonals(m.v_atm, 75,  90);
 
         // forming diagonals — southern hemisphere
         form_diagonals(m.u_atm,  90, 120);
-        form_diagonals(m.w_atm,  90, 120);
+        form_diagonals(m.w_atm,  90, 105);                                  // 0->15S (trade node at j=105)
+        form_diagonals(m.w_atm, 105, 120);                                  // 15S->30S
         form_diagonals(m.w_atm, 120, 135);
         form_diagonals(m.v_atm,  90, 105);
         form_diagonals(m.v_atm, 105, 120);
