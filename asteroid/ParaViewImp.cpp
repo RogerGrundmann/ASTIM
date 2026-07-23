@@ -9,9 +9,16 @@
 */
 #include "cImpactModel.h"
 
+#include <algorithm>
+#include <cmath>
+
 using namespace std;
 
 namespace ParaViewImpact{
+    // Mean earth radius in m, used only to work out the physical aspect ratio
+    // of the vertical section plots (metres per index in each direction).
+    const double R_earth = 6371000.0;
+
     // Each dump_* helper writes (a * multiplier + shift) so callers can do an
     // affine conversion (e.g. K→°C) without a second pass over the field.
     void dump_array(const string &name, Array &a, double multiplier, ofstream &f, double shift = 0.0){
@@ -95,7 +102,7 @@ void cImpactModel::paraview_vts_panorama(string &bathymetry_name, int n){
     for(int k = 0; k < km; k++){
         for(int j = 0; j < jm; j++){
             for(int i = 0; i < im; i++){
-                Impact_panorama_vts_File << u.x[i][j][k] << " " << v.x[i][j][k] << " " << w.x[i][j][k] << endl;
+                Impact_panorama_vts_File << u.x[i][j][k] * a_0 << " " << v.x[i][j][k] * a_0 << " " << w.x[i][j][k] * a_0 << endl;
             }
             Impact_panorama_vts_File <<  "\n"  << endl;
         }
@@ -107,7 +114,7 @@ void cImpactModel::paraview_vts_panorama(string &bathymetry_name, int n){
     for(int k = 0; k < km; k++){
         for(int j = 0; j < jm; j++){
             for(int i = 0; i < im; i++){
-                Impact_panorama_vts_File << u_atm.x[i][j][k] << " " << v_atm.x[i][j][k] << " " << w_atm.x[i][j][k] << endl;
+                Impact_panorama_vts_File << u_atm.x[i][j][k] * a_0 << " " << v_atm.x[i][j][k] * a_0 << " " << w_atm.x[i][j][k] * a_0 << endl;
             }
             Impact_panorama_vts_File <<  "\n"  << endl;
         }
@@ -125,7 +132,7 @@ void cImpactModel::paraview_vts_panorama(string &bathymetry_name, int n){
 //    dump_array("u_atm", u_atm, a_0, Impact_panorama_vts_File);
 //    dump_array("v_atm", v_atm, a_0, Impact_panorama_vts_File);
 //    dump_array("w_atm", w_atm, a_0, Impact_panorama_vts_File);
-    dump_array("velocity", velocity, a_0, Impact_panorama_vts_File);
+    dump_array("velocity", velocity, 1.0, Impact_panorama_vts_File);   // already m/s from MachNumber
 //    dump_array("speed_sound", speed_sound, 1.0, Impact_panorama_vts_File);
     dump_array("Mach_number", Mach, 1.0, Impact_panorama_vts_File);
 //    dump_array("residuum", residuum, 1.0, Impact_panorama_vts_File);
@@ -222,7 +229,7 @@ void cImpactModel::paraview_vtk_radial(string &bathymetry_name,
     dump_radial("u_atm", u_atm, a_0, i_radial, Impact_vtk_radial_File);
     dump_radial("v_atm", v_atm, a_0, i_radial, Impact_vtk_radial_File);
     dump_radial("w_atm", w_atm, a_0, i_radial, Impact_vtk_radial_File);
-    dump_radial("velocity", velocity, a_0, i_radial, Impact_vtk_radial_File);
+    dump_radial("velocity", velocity, 1.0, i_radial, Impact_vtk_radial_File);   // already m/s from MachNumber
     dump_radial("speed_sound", speed_sound, 1.0, i_radial, Impact_vtk_radial_File);
     dump_radial("Mach_number", Mach, 1.0, i_radial, Impact_vtk_radial_File);
     dump_radial("zt", zt, 1.0, i_radial, Impact_vtk_radial_File);
@@ -234,19 +241,21 @@ void cImpactModel::paraview_vtk_radial(string &bathymetry_name,
     dump_radial("residuum", residuum, 1.0, i_radial, Impact_vtk_radial_File);
     }
 
+    // Components in m/s, matching the scalar blocks above. Both components lie
+    // in the horizontal plane here, so no aspect correction is needed.
     Impact_vtk_radial_File <<  "VECTORS v-w-Cell float " << endl;
     for(int j = 0; j < jm; j++){
         for(int k = 0; k < km; k++){
-            Impact_vtk_radial_File << v.x[i_radial][j][k] 
-                << " " << w.x[i_radial][j][k] << " " << z << endl;
+            Impact_vtk_radial_File << v.x[i_radial][j][k] * a_0
+                << " " << w.x[i_radial][j][k] * a_0 << " " << z << endl;
         }
     }
 
     Impact_vtk_radial_File <<  "VECTORS v-w-Atm float " << endl;
     for(int j = 0; j < jm; j++){
         for(int k = 0; k < km; k++){
-            Impact_vtk_radial_File << v_atm.x[i_radial][j][k] 
-                << " " << w_atm.x[i_radial][j][k] << " " << z << endl;
+            Impact_vtk_radial_File << v_atm.x[i_radial][j][k] * a_0
+                << " " << w_atm.x[i_radial][j][k] * a_0 << " " << z << endl;
         }
     }
 
@@ -310,7 +319,7 @@ void cImpactModel::paraview_vtk_zonal(string &bathymetry_name,
     dump_zonal("u_atm", u_atm, a_0, k_zonal, Impact_vtk_zonal_File);
     dump_zonal("v_atm", v_atm, a_0, k_zonal, Impact_vtk_zonal_File);
     dump_zonal("w_atm", w_atm, a_0, k_zonal, Impact_vtk_zonal_File);
-    dump_zonal("velocity", velocity, a_0, k_zonal, Impact_vtk_zonal_File);
+    dump_zonal("velocity", velocity, 1.0, k_zonal, Impact_vtk_zonal_File);   // already m/s from MachNumber
     dump_zonal("speed_sound", speed_sound, 1.0, k_zonal, Impact_vtk_zonal_File);
     dump_zonal("Mach_number", Mach, 1.0, k_zonal, Impact_vtk_zonal_File);
     dump_zonal("zt", zt, 1.0, k_zonal, Impact_vtk_zonal_File);
@@ -321,19 +330,51 @@ void cImpactModel::paraview_vtk_zonal(string &bathymetry_name,
     dump_zonal("zw", zw, 1.0, k_zonal, Impact_vtk_zonal_File);
     dump_zonal("residuum", residuum, 1.0, k_zonal, Impact_vtk_zonal_File);
 
+    // Vectors carry the same a_0 scaling as the scalar blocks above, so the
+    // components are m/s. Without it the radial component of the basic flow
+    // (u_atm/a_0 ~ 1e-4) is rounded away by the file's 4-digit fixed format.
     Impact_vtk_zonal_File <<  "VECTORS u-v-Cell float" << endl;
     for(int i = 0; i < im; i++){
         for(int j = 0; j < jm; j++){
-            Impact_vtk_zonal_File << u.x[i][j][k_zonal] << " " 
-                << v.x[i][j][k_zonal] << " " << z << endl;
+            Impact_vtk_zonal_File << u.x[i][j][k_zonal] * a_0 << " "
+                << v.x[i][j][k_zonal] * a_0 << " " << z << endl;
         }
     }
 
     Impact_vtk_zonal_File <<  "VECTORS u-v-Atm float" << endl;
     for(int i = 0; i < im; i++){
         for(int j = 0; j < jm; j++){
-            Impact_vtk_zonal_File << u_atm.x[i][j][k_zonal] << " " 
-                << v_atm.x[i][j][k_zonal] << " " << z << endl;
+            Impact_vtk_zonal_File << u_atm.x[i][j][k_zonal] * a_0 << " "
+                << v_atm.x[i][j][k_zonal] * a_0 << " " << z << endl;
+        }
+    }
+
+    // Same fields in *plot* coordinates. The zonal plane is laid out with the
+    // same 0.1 spacing per radial and per latitudinal index, so one plot unit
+    // is L_atm/(im-1) = 500 m vertically but R_earth*dthe = 111 km
+    // meridionally. Glyphs or stream tracers fed with the physical (u, v)
+    // therefore come out purely horizontal — the rising/sinking branches are
+    // ~222x too short to close the loop, and the Hadley/Ferrel/polar cells
+    // stay invisible. Exaggerating u by that aspect ratio reproduces the true
+    // parcel trajectory in the picture; use these blocks for streamlines and
+    // the m/s blocks above for magnitudes.
+    const double dr_phys   = L_atm / (double)(im - 1);          // m per radial index
+    const double dthe_phys = R_earth * dthe;                    // m per latitudinal index
+    const double vert_exag = dthe_phys / dr_phys;
+
+    Impact_vtk_zonal_File <<  "VECTORS u-v-Cell-plot float" << endl;
+    for(int i = 0; i < im; i++){
+        for(int j = 0; j < jm; j++){
+            Impact_vtk_zonal_File << u.x[i][j][k_zonal] * a_0 * vert_exag << " "
+                << v.x[i][j][k_zonal] * a_0 << " " << z << endl;
+        }
+    }
+
+    Impact_vtk_zonal_File <<  "VECTORS u-v-Atm-plot float" << endl;
+    for(int i = 0; i < im; i++){
+        for(int j = 0; j < jm; j++){
+            Impact_vtk_zonal_File << u_atm.x[i][j][k_zonal] * a_0 * vert_exag << " "
+                << v_atm.x[i][j][k_zonal] * a_0 << " " << z << endl;
         }
     }
 
@@ -388,7 +429,7 @@ void cImpactModel::paraview_vtk_longal(string &bathymetry_name,
     dump_longal("temperature", t, t_0, j_longal, Impact_vtk_longal_File, -273.15);  // °C
     dump_longal("p_stat", p_stat, 1.0, j_longal, Impact_vtk_longal_File);
     dump_longal("rho", rho, r_0, j_longal, Impact_vtk_longal_File);
-    dump_longal("p_imp", p, 1e4, j_longal, Impact_vtk_longal_File);
+    dump_longal("p_imp", p, 1.0, j_longal, Impact_vtk_longal_File);   // MPa, as in the other writers
     dump_longal("r_imp", r, r_0, j_longal, Impact_vtk_longal_File);
     dump_longal("dust", c, c_0_land, j_longal, Impact_vtk_longal_File);
     dump_longal("u", u, a_0, j_longal, Impact_vtk_longal_File);
@@ -397,7 +438,7 @@ void cImpactModel::paraview_vtk_longal(string &bathymetry_name,
     dump_longal("u_atm", u_atm, a_0, j_longal, Impact_vtk_longal_File);
     dump_longal("v_atm", v_atm, a_0, j_longal, Impact_vtk_longal_File);
     dump_longal("w_atm", w_atm, a_0, j_longal, Impact_vtk_longal_File);
-    dump_longal("velocity", velocity, a_0, j_longal, Impact_vtk_longal_File);
+    dump_longal("velocity", velocity, 1.0, j_longal, Impact_vtk_longal_File);   // already m/s from MachNumber
     dump_longal("speed_sound", speed_sound, 1.0, j_longal, Impact_vtk_longal_File);
     dump_longal("Mach_number", Mach, 1.0, j_longal, Impact_vtk_longal_File);
     dump_longal("zt", zt, 1.0, j_longal, Impact_vtk_longal_File);
@@ -408,19 +449,45 @@ void cImpactModel::paraview_vtk_longal(string &bathymetry_name,
     dump_longal("zw", zw, 1.0, j_longal, Impact_vtk_longal_File);
     dump_longal("residuum", residuum, 1.0, j_longal, Impact_vtk_longal_File);
 
+    // As in the zonal writer: components in m/s (a_0 scaling), plus a
+    // vertically exaggerated copy for glyphs/streamlines, since one plot unit
+    // is 500 m in the radial direction and R_earth*cos(lat)*dphi along the
+    // longitude of this section.
     Impact_vtk_longal_File <<  "VECTORS u-w-Cell float" << endl;
     for(int i = 0; i < im; i++){
         for(int k = 0; k < km; k++){
-            Impact_vtk_longal_File << u.x[i][j_longal][k] 
-                << " " << y << " " << w.x[i][j_longal][k] << endl;
+            Impact_vtk_longal_File << u.x[i][j_longal][k] * a_0
+                << " " << y << " " << w.x[i][j_longal][k] * a_0 << endl;
         }
     }
 
     Impact_vtk_longal_File <<  "VECTORS u-w-Atm float" << endl;
     for(int i = 0; i < im; i++){
         for(int k = 0; k < km; k++){
-            Impact_vtk_longal_File << u_atm.x[i][j_longal][k] 
-                << " " << y << " " << w_atm.x[i][j_longal][k] << endl;
+            Impact_vtk_longal_File << u_atm.x[i][j_longal][k] * a_0
+                << " " << y << " " << w_atm.x[i][j_longal][k] * a_0 << endl;
+        }
+    }
+
+    const double dr_phys   = L_atm / (double)(im - 1);          // m per radial index
+    const double lat_rad   = (90.0 - (double)j_longal) / pi180; // latitude of this section
+    // Clamp the cosine so the polar sections keep a finite exaggeration factor.
+    const double dphi_phys = R_earth * std::max(std::cos(lat_rad), 0.01) * dphi;
+    const double vert_exag = dphi_phys / dr_phys;
+
+    Impact_vtk_longal_File <<  "VECTORS u-w-Cell-plot float" << endl;
+    for(int i = 0; i < im; i++){
+        for(int k = 0; k < km; k++){
+            Impact_vtk_longal_File << u.x[i][j_longal][k] * a_0 * vert_exag
+                << " " << y << " " << w.x[i][j_longal][k] * a_0 << endl;
+        }
+    }
+
+    Impact_vtk_longal_File <<  "VECTORS u-w-Atm-plot float" << endl;
+    for(int i = 0; i < im; i++){
+        for(int k = 0; k < km; k++){
+            Impact_vtk_longal_File << u_atm.x[i][j_longal][k] * a_0 * vert_exag
+                << " " << y << " " << w_atm.x[i][j_longal][k] * a_0 << endl;
         }
     }
 
