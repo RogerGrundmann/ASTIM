@@ -14,9 +14,11 @@ cli/yucatan
 
 # Run outputs
 output-*/
+output_*/
 *.vts
 *.vtk
 *.transfer
+*.bin
 
 # Editor / tooling state
 .claude/
