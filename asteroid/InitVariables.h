@@ -36,6 +36,11 @@ public:
     void initTemperatureData();
     void initVelocity();
 
+    // Hydrostatic background (p_stat_bg, rho_bg). It is a function of the grid
+    // alone, so a resumed run has to rebuild it — it is not carried in the
+    // transfer file. set_temperature = false leaves the loaded t untouched.
+    void initHydrostaticBackground(bool set_temperature);
+
 private:
     cImpactModel& m;
 };
@@ -177,6 +182,12 @@ inline void InitVariables::initDisturbance(){
 *
 */
 inline void InitVariables::initTemperatureData(){
+    initHydrostaticBackground(true);
+}
+/*
+*
+*/
+inline void InitVariables::initHydrostaticBackground(bool set_temperature){
     cout << endl << "      ASTIM: initTemperatureData begin ......................." << endl;
 
     auto begin = std::chrono::high_resolution_clock::now();
@@ -196,12 +207,21 @@ inline void InitVariables::initTemperatureData(){
     const double inv_R_air = 1.0 / m.R_air;
     const double inv_t0    = 1.0 / m.t_0;
 
-    // Step 1: parabolic latitudinal distribution at the surface
-    #pragma omp parallel for collapse(2)
-    for(int k = 0; k < m.km; k++){
-        for(int j = 0; j < m.jm; j++){
-            double ratio = (double)j / d_j_half;
-            m.t.x[0][j][k] = t_eff * AtomUtils::parabola(ratio) + t_pole;// non-dim
+    // Step 1: parabolic latitudinal distribution at the surface. Held in a
+    // local row (it depends on j only) so the background can be rebuilt on a
+    // restart without overwriting the loaded temperature field.
+    std::vector<double> t_surf(m.jm);
+    for(int j = 0; j < m.jm; j++){
+        double ratio = (double)j / d_j_half;
+        t_surf[j] = t_eff * AtomUtils::parabola(ratio) + t_pole;        // non-dim
+    }
+
+    if(set_temperature){
+        #pragma omp parallel for collapse(2)
+        for(int k = 0; k < m.km; k++){
+            for(int j = 0; j < m.jm; j++){
+                m.t.x[0][j][k] = t_surf[j];
+            }
         }
     }
 
@@ -209,7 +229,7 @@ inline void InitVariables::initTemperatureData(){
     #pragma omp parallel for collapse(2)
     for(int k = 0; k < m.km; k++){
         for(int j = 0; j < m.jm; j++){
-            const double t_u     = m.t.x[0][j][k] * m.t_0;              // [K]
+            const double t_u     = t_surf[j] * m.t_0;                   // [K]
             const double tu_be   = t_u / beta;
             const double inv_tu2 = (2.0 * beta * m.g) / (m.R_air * t_u * t_u);
 
@@ -224,7 +244,7 @@ inline void InitVariables::initTemperatureData(){
                 const double t_curr = t_u * s_i;                        // [K]
                 const double p_val  = m.p_0 * exp(-tu_be * (1.0 - s_i));// [hPa]
 
-                m.t.x[i][j][k]      = t_curr * inv_t0;                  // non-dim
+                if(set_temperature) m.t.x[i][j][k] = t_curr * inv_t0;   // non-dim
                 m.p_stat.x[i][j][k] = p_val;                            // [hPa]
                 m.rho.x[i][j][k]    = (p_val * inv_R_air) * 1e2
                                       / std::max(1.0, t_curr / inv_t0); // [kg/m³]
@@ -279,23 +299,45 @@ inline void InitVariables::initVelocity(){
 //    int iter_max = 5;
 //    int iter_max = 2;
 //    int iter_max = 1;
+
+    // Lay the steady circulation down ONCE as the base state the relaxation
+    // below works from. u/v/w are zero out of resetArrays(), so without this
+    // the loop would relax the impact kick about a state at rest.
+    if(m.use_basic_circulation){
+        #pragma omp parallel for collapse(2) schedule(static)
+        for(int i = 0; i < m.im; i++){
+            for(int j = 0; j < m.jm; j++){
+                for(int k = 0; k < m.km; k++){
+                    m.u.x[i][j][k] = m.u_atm.x[i][j][k];
+                    m.v.x[i][j][k] = m.v_atm.x[i][j][k];
+                    m.w.x[i][j][k] = m.w_atm.x[i][j][k];
+                }
+            }
+        }
+    }
+
     while(iter <= iter_max){
 
-    double a = 0.0, b = 0.0, cc = 0.0, d = 0.0, e = 0.0, f = 0.0;
+    double a = 0.0, b = 0.0, cc = 0.0;
 
 //    double a2 = 1.0;
 
-    #pragma omp parallel for private(rm, r_c, sinthe, rmsinthe, tathe, cotthe, a, b, cc, d, e, f)
+    #pragma omp parallel for private(rm, r_c, sinthe, rmsinthe, cotthe, a, b, cc)
         for(int k = 1; k < m.km-1; k++){
             for(int j = 1; j < m.jm-1; j++){
                 for(int i = 1; i < m.im-1; i++){
                     rm = m.rad.z [i];
                     r_c = 1.0 + m.r.x[i][j][k];
 //                    sinthe = sin(m.the.z[j]);
+                    // The polar clamp belongs on EVERY 1/sin(theta) metric
+                    // term, not just this one: cot(theta) and 1/tan(theta) are
+                    // the same singularity. Clamping sinthe alone bounded the
+                    // phi-metric at |lat| > 66 deg while cotthe/tathe still ran
+                    // to +-57 at the first interior row, so the two disagreed
+                    // about theta by a factor ~23 over the polar caps.
                     sinthe = std::max(0.4, sin(m.the.z[j]));
                     rmsinthe = rm * sinthe;
-                    tathe = tan(m.the.z[j]);
-                    cotthe = cos(m.the.z[j]) / sin(m.the.z[j]);
+                    cotthe = cos(m.the.z[j]) / sinthe;
 
                     a = m.u.x[i][j][k] - m.dt * (m.u.x[i][j][k] / dr2
                         * (m.u.x[i+1][j][k] - m.u.x[i-1][j][k])
@@ -333,63 +375,34 @@ inline void InitVariables::initVelocity(){
                         * m.t.x[i][j][k] / r_c);
 //                        * a2/r_c);
 
-                    d = m.t.x[i][j][k] - m.dt * (m.u.x[i][j][k] / dr2
-                        * (m.t.x[i+1][j][k] - m.t.x[i-1][j][k])
-                        + m.v.x[i][j][k] / (rm * dthe2)
-                        * (m.t.x[i][j+1][k] - m.t.x[i][j-1][k])
-                        + m.w.x[i][j][k] / (rmsinthe * dphi2)
-                        * (m.t.x[i][j][k+1] - m.t.x[i][j][k-1]));
+                    // t, r and c are held fixed across the passes: this loop
+                    // derives a velocity field consistent with the disturbance
+                    // that initDisturbance/initDust placed, so the forcing has
+                    // to stay put. Advancing them here (as the
+                    // use_basic_circulation = false path used to) is 11 explicit
+                    // Euler steps at an RK4-sized dt with no fixed point, and it
+                    // diffused away more than half the disturbance before step
+                    // 1: peak r_imp 2.158 -> 0.943, peak overpressure -53%.
+                    // With them frozen the pressure-gradient forcing is constant
+                    // from pass to pass, so this is a genuine fixed-point
+                    // iteration on the velocity alone.
 
-                    e = m.r.x[i][j][k] - m.dt * (m.u.x[i][j][k] / dr2
-                        * (m.r.x[i+1][j][k] - m.r.x[i-1][j][k])
-                        + m.v.x[i][j][k] / (rm * dthe2)
-                        * (m.r.x[i][j+1][k] - m.r.x[i][j-1][k])
-                        + m.w.x[i][j][k] / (rmsinthe * dphi2)
-                        * (m.r.x[i][j][k+1] - m.r.x[i][j][k-1])
-                        + r_c * ((m.u.x[i+1][j][k] - m.u.x[i-1][j][k]) / dr2
-                        + (m.v.x[i][j+1][k] - m.v.x[i][j-1][k]) / (rm * dthe2)
-                        + (m.w.x[i][j][k+1] - m.w.x[i][j][k-1]) / (rmsinthe * dphi2))
-                        + r_c * (2.0 * m.u.x[i][j][k] / rm + m.v.x[i][j][k] / (rm * tathe)));
+                    // The basic circulation is the base state this loop relaxes
+                    // ABOUT — it is seeded into u/v/w once before the loop, not
+                    // re-added here. Writing "m.u = a + u_atm" per pass added a
+                    // fresh copy every iteration on top of the one a already
+                    // carried, so with iter_max = 10 the initial wind came out
+                    // at 11x the prescribed profile.
+                    m.u.x[i][j][k] = a;
+                    m.v.x[i][j][k] = b;
+                    m.w.x[i][j][k] = cc;
 
-                    f = m.c.x[i][j][k] - m.dt * (m.u.x[i][j][k] / dr2
-                        * (m.c.x[i+1][j][k] - m.c.x[i-1][j][k])
-                        + m.v.x[i][j][k] / (rm * dthe2)
-                        * (m.c.x[i][j+1][k] - m.c.x[i][j-1][k])
-                        + m.w.x[i][j][k] / (rmsinthe * dphi2)
-                        * (m.c.x[i][j][k+1] - m.c.x[i][j][k-1]));
-
-
-                    if(m.use_basic_circulation){
-
-                        m.u.x[i][j][k] = a  + m.u_atm.x[i][j][k];
-                        m.v.x[i][j][k] = b  + m.v_atm.x[i][j][k];
-                        m.w.x[i][j][k] = cc + m.w_atm.x[i][j][k];
-
-                        m.tn.x[i][j][k] = d;
-                        m.rn.x[i][j][k] = e;
-                        m.cn.x[i][j][k] = f;
-
-                        m.un.x[i][j][k] = m.u.x[i][j][k];
-                        m.vn.x[i][j][k] = m.v.x[i][j][k];
-                        m.wn.x[i][j][k] = m.w.x[i][j][k];
-                        m.tn.x[i][j][k] = m.t.x[i][j][k];
-                        m.rn.x[i][j][k] = m.r.x[i][j][k];
-                        m.cn.x[i][j][k] = m.c.x[i][j][k];
-                    } else {
-                        m.u.x[i][j][k] = a;
-                        m.v.x[i][j][k] = b;
-                        m.w.x[i][j][k] = cc;
-                        m.t.x[i][j][k] = d;
-                        m.r.x[i][j][k] = e;
-                        m.c.x[i][j][k] = f;
-
-                        m.un.x[i][j][k] = m.u.x[i][j][k];
-                        m.vn.x[i][j][k] = m.v.x[i][j][k];
-                        m.wn.x[i][j][k] = m.w.x[i][j][k];
-                        m.tn.x[i][j][k] = m.t.x[i][j][k];
-                        m.rn.x[i][j][k] = m.r.x[i][j][k];
-                        m.cn.x[i][j][k] = m.c.x[i][j][k];
-                    }
+                    m.un.x[i][j][k] = m.u.x[i][j][k];
+                    m.vn.x[i][j][k] = m.v.x[i][j][k];
+                    m.wn.x[i][j][k] = m.w.x[i][j][k];
+                    m.tn.x[i][j][k] = m.t.x[i][j][k];
+                    m.rn.x[i][j][k] = m.r.x[i][j][k];
+                    m.cn.x[i][j][k] = m.c.x[i][j][k];
                 }
             }
         }
@@ -401,9 +414,12 @@ inline void InitVariables::initVelocity(){
         dtdt, drdt, dcdt, dudt, dvdt, dwdt)
         for(int j = 1; j < m.jm-1; j++){
 //            sinthe = sin(m.the.z[j]);
+            // Polar clamp applied to all theta-metric terms alike (see the
+            // note in the predictor loop above). tathe appears only as a
+            // divisor, X/tathe = X*cot(theta), so it is the reciprocal.
             sinthe = std::max(0.4, sin(m.the.z[j]));
-            tathe = tan(m.the.z[j]);
-            cotthe = cos(m.the.z[j]) / sin(m.the.z[j]);
+            cotthe = cos(m.the.z[j]) / sinthe;
+            tathe = sinthe / cos(m.the.z[j]);
 
             for(int k = 1; k < m.km-1; k++){
                 for(int i = 1; i < m.im-1; i++){
@@ -479,8 +495,9 @@ inline void InitVariables::initVelocity(){
         drdr, drdthe, drdphi, dudr, dvdthe, dwdphi)
         for(int j = 1; j < m.jm-1; j++){
 //            sinthe = sin(m.the.z[j]);
+            // Polar clamp, consistently (see the note in the predictor loop).
             sinthe = std::max(0.4, sin(m.the.z[j]));
-            tathe = tan(m.the.z[j]);
+            tathe = sinthe / cos(m.the.z[j]);
             for(int k = 1; k < m.km-1; k++){
                 for(int i = 1; i < m.im-1; i++){
                     rm = m.rad.z[i];

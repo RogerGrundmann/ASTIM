@@ -142,8 +142,11 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
     double sinthe = std::max(0.4, sin(m.the.z[j]));
     double sinthe2 = sinthe * sinthe;
     double costhe = cos(m.the.z[j]);
-    double tathe = tan(m.the.z[j]);
-    double cotthe = cos(m.the.z[j])/sin(m.the.z[j]);
+    // Polar clamp: cot(theta) and 1/tan(theta) carry the same 1/sin(theta)
+    // singularity as the phi-metric above, so they take the same clamped sine.
+    // tathe appears only as a divisor (X/tathe = X*cot(theta)).
+    double cotthe = costhe/sinthe;
+    double tathe = sinthe/costhe;
     double rmsinthe = rm * sinthe;
     double rmtathe = rm * tathe;
     // Floor (1 + r) so the ~12 divisions by r_c below cannot explode if a
@@ -610,6 +613,20 @@ inline void SolutionProcedureImp::run(){
                 azw = m.zw.x[i][j][k];
                 azc = m.zc.x[i][j][k];
 
+                // Evaluate the coefficient/forcing arrays at the state this
+                // step STARTS from, before substage 1 consumes them. RK_RHS
+                // used to be called only BETWEEN substages, so l*1 was built
+                // from the K_*/K_d*/f_* left behind by the previous time step —
+                // evaluated at that step's substage-3 intermediate state. That
+                // is a first-order inconsistency in an otherwise 4th-order
+                // scheme, and it made the coefficients carry-over state, so a
+                // restart could not reproduce an uninterrupted run without
+                // saving all 18 of them alongside the prognostic fields.
+                // Substages 2-4 are unaffected: the call that used to sit after
+                // the block below evaluated at this same state, since that block
+                // only writes the saved values back.
+                RK_RHS(i, j, k);
+
 // 1. Runge-Kutta step
                 kt1 = azt;
                 kr1 = azr;
@@ -645,8 +662,6 @@ inline void SolutionProcedureImp::run(){
                 m.zv.x[i][j][k] = azv;
                 m.zw.x[i][j][k] = azw;
                 m.zc.x[i][j][k] = azc;
-
-                RK_RHS(i, j, k);
 
 
 // 2. Runge-Kutta step

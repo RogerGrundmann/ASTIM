@@ -166,16 +166,32 @@ void cImpactModel::Run(){
     } else {
         ImpactSoundIn(bathymetry_name, nm_last);
         n = nm_last + 1;
+
+        // The hydrostatic background is frozen at init and is a function of the
+        // grid alone, so it is not carried in the transfer file — rebuild it
+        // here without touching the loaded prognostic state. Leaving it at the
+        // resetArrays() zero made every resumed run report p_stat and rho as
+        // the bare perturbation, i.e. ~1013 hPa and ~1.2 kg/m³ too low.
+        InitVariables(*this).initHydrostaticBackground(false);
     }
 
     MachNumber();
-    BC_Imp(*this).bcRadius();
-    BC_Imp(*this).bcTheta();
-    BC_Imp(*this).bcPhi();
 
-    BC_Imp(*this).bcMountReflection();
-    BC_Imp(*this).bcMountCorners();
-    BC_Imp(*this).bcMountInterior();
+    // Boundary conditions belong to a fresh initial condition only. A state
+    // read back from a transfer file has already been through them inside the
+    // time loop, and the topography BCs are NOT idempotent: re-applying them
+    // moves ~6% of the cells by O(0.1-2) before the first step is even taken,
+    // which is what used to make a resumed run drift off the trajectory of the
+    // equivalent uninterrupted run.
+    if(nm_last == 0){
+        BC_Imp(*this).bcRadius();
+        BC_Imp(*this).bcTheta();
+        BC_Imp(*this).bcPhi();
+
+        BC_Imp(*this).bcMountReflection();
+        BC_Imp(*this).bcMountCorners();
+        BC_Imp(*this).bcMountInterior();
+    }
 
 //    goto Printout;
 
@@ -236,6 +252,13 @@ void cImpactModel::Run(){
         if(n_print == n_print_max){
             writeData(bathymetry_name, output_path, n);
             n_print = 0;
+        }
+
+        // Restart checkpoints keep their own cadence, independent of the
+        // ParaView print interval, so a long run can be picked up from the last
+        // checkpoint after a crash. The terminal step is saved after the loop.
+        if((checkpoint_interval > 0) && (n % checkpoint_interval == 0) && (n != n_target)){
+            ImpactSoundOut(bathymetry_name, n);
         }
 
         n++;
@@ -408,9 +431,11 @@ void cImpactModel::Residuum(){
 
 //    #pragma omp parallel for
     for(int j = 1; j < jm-1; j++){
-        sinthe = sin(the.z[j]);
-//        sinthe = std::max(0.4, sin(the.z[j]));
-        tathe = tan(the.z[j]);
+        // Same polar clamp as the RHS and the initialiser, so the residuum
+        // diagnostic is computed with the metric the solver actually uses
+        // rather than the unclamped one.
+        sinthe = std::max(0.4, sin(the.z[j]));
+        tathe = sinthe / cos(the.z[j]);
 
         for(int k = 1; k < km-1; k++){
             for(int i = 1; i < im-1; i++){
