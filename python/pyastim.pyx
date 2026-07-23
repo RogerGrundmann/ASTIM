@@ -272,6 +272,24 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.use_basic_circulation = <bool> value
     
+    property shapiro_radial_velocity:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.shapiro_radial_velocity
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.shapiro_radial_velocity = <double> value
+    
+    property use_balanced_state:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_balanced_state
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_balanced_state = <bool> value
+    
     property use_coriolis:
         def __get__(Impact self):
             self._check_alive()

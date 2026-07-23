@@ -67,6 +67,25 @@ def main():
 # L_atm-based coefficient left the trades unregenerated (ATM_CORIOLIS_SCALE).
 # coriolis_scale is a plain multiplier on top, for sweeping.
 
+# A prescribed jet decays unless the density field is in balance with it. With
+# u = v = 0 and d/dphi = 0 the theta-momentum equation of THIS model reduces to
+#     dr/dtheta * t/r_c = w^2*cot(the) + C*cos(the)*w*rm
+# (centrifugal + Coriolis on the left of the pressure gradient). initBalancedState
+# integrates that meridionally and adds the result to r, using the same C the RHS
+# uses, so the initial state satisfies the model's own equations rather than an
+# externally imposed balance.
+
+# Shapiro wiggle-damping. ATOM_Precipitation (1e59daa) identified the RADIAL
+# Shapiro pass on u/v/w as the dominant jet-momentum sink - the jet's vertical
+# shear is exactly what a 1-2-1 filter in i attacks. This scales that pass only;
+# 1.0 reproduces the original behaviour bit-for-bit (damp_wiggles runs k, then j,
+# then i, so splitting the call preserves the order), 0.0 disables it. The
+# lateral/longitudinal passes and all damping of t/r/c are untouched.
+
+            ('shapiro_radial_velocity', 'strength multiplier for the radial Shapiro pass on u/v/w (1.0 = original, 0.0 = off)', 'double', 1.0),
+
+            ('use_balanced_state', 'give the initial density field the meridional structure that balances the prescribed jet', 'bool', True),
+
             ('use_coriolis', 'include the Coriolis force (traditional approximation)', 'bool', True),
             ('omega', 'angular velocity of the earth in rad/s', 'double', 7.29e-5),
             ('r_earth', 'mean earth radius in m, sets the Coriolis length scale', 'double', 6371000.0),

@@ -26,6 +26,8 @@ double c_0_water;
 int jr;
 int kr;
 bool use_basic_circulation;
+double shapiro_radial_velocity;
+bool use_balanced_state;
 bool use_coriolis;
 double omega;
 double r_earth;

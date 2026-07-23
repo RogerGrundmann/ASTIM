@@ -144,6 +144,18 @@ void cImpactModel::Run(){
         damp_wiggles(w_atm, nullptr, true, true, true);
     }
 
+    // Radial Shapiro on the velocity family is the dominant jet-momentum sink
+    // (ATOM_Precipitation 1e59daa reached the same conclusion for its trades).
+    // damp_wiggles runs k, then j, then i, so issuing the horizontal pass first
+    // and the radial one second preserves the original order exactly;
+    // shapiro_radial_velocity = 1.0 is therefore bit-identical to the old
+    // single call.
+    auto damp_velocity = [&](Array& f){
+        damp_wiggles(f, nullptr, false, true, true);
+        if(shapiro_radial_velocity > 0.0)
+            damp_wiggles(f, nullptr, true, false, false, 0.5 * shapiro_radial_velocity);
+    };
+
     if(nm_last == 0){
         InitVariables iv(*this);
 
@@ -157,10 +169,15 @@ void cImpactModel::Run(){
         iv.initDust();
         damp_wiggles(c,   nullptr, true, true, true);
 
+        // Must come after initDisturbance (which ASSIGNS r) and before
+        // initVelocity, whose predictor reads the density gradient.
+        if(use_basic_circulation && use_balanced_state)
+            iv.initBalancedState();
+
         iv.initVelocity();
-        damp_wiggles(u,   nullptr, true, true, true);
-        damp_wiggles(v,   nullptr, true, true, true);
-        damp_wiggles(w,   nullptr, true, true, true);
+        damp_velocity(u);
+        damp_velocity(v);
+        damp_velocity(w);
 
         n = 1;
     } else {
@@ -227,9 +244,9 @@ void cImpactModel::Run(){
             damp_wiggles(t,  nullptr, true, true, true);
             damp_wiggles(r,  nullptr, true, true, true);
             damp_wiggles(c,  nullptr, true, true, true);
-            damp_wiggles(u,  nullptr, true, true, true);
-            damp_wiggles(v,  nullptr, true, true, true);
-            damp_wiggles(w,  nullptr, true, true, true);
+            damp_velocity(u);
+            damp_velocity(v);
+            damp_velocity(w);
             // Damp the z* time-derivative shadows too. The forcings ft/fr
             // depend on dudt/dvdt/dwdt = zu/zv/zw, so undamped z* wiggles
             // turn into a feedback loop that drives zr / zt extreme under
@@ -238,9 +255,9 @@ void cImpactModel::Run(){
             damp_wiggles(zt, nullptr, true, true, true);
             damp_wiggles(zr, nullptr, true, true, true);
             damp_wiggles(zc, nullptr, true, true, true);
-            damp_wiggles(zu, nullptr, true, true, true);
-            damp_wiggles(zv, nullptr, true, true, true);
-            damp_wiggles(zw, nullptr, true, true, true);
+            damp_velocity(zu);
+            damp_velocity(zv);
+            damp_velocity(zw);
         }
 
         MachNumber();

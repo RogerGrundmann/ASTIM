@@ -36,6 +36,9 @@ public:
     void initTemperatureData();
     void initVelocity();
 
+    // Meridional density structure that balances the prescribed zonal jet.
+    void initBalancedState();
+
     // Hydrostatic background (p_stat_bg, rho_bg). It is a function of the grid
     // alone, so a resumed run has to rebuild it — it is not carried in the
     // transfer file. set_temperature = false leaves the loaded t untouched.
@@ -271,6 +274,115 @@ inline void InitVariables::initHydrostaticBackground(bool set_temperature){
     printf(" time measured: %.3f seconds for initTemperatureData\n", elapsed.count() * 1e-9);
 
     cout << "      ASTIM: initTemperatureData end ......................." << endl;
+    return;
+}
+/*
+*
+*/
+// ----------------------------------------------------------------------------
+// initBalancedState
+//
+// A prescribed jet is not a solution of anything on its own: with a flat density
+// field the theta-momentum equation has an unbalanced residual, the jet drives a
+// meridional circulation, and it decays. Measured e-folding time before this
+// existed: ~113 s, i.e. ~1.9 * L_atm/a_0 — acoustic adjustment of an unbalanced
+// initial state, and adding Coriolis alone did not change it (112.6 s -> 111.1 s,
+// and 104.7 s at 10x the coefficient) because rotation is necessary for balance
+// but does not create it.
+//
+// Setting u = v = 0 and d/dphi = 0 in the theta-momentum equation as this model
+// writes it (see the b-predictor in initVelocity):
+//     dv/dt = -[ (u*v - w^2*cot(the))/rm + (dr/dthe)/rm * t/r_c ] + C*cos(the)*w
+// and requiring dv/dt = 0 gives the balance this routine integrates:
+//     dr/dthe = [ w^2*cot(the) + C*cos(the)*w*rm ] * r_c / t
+//
+// Sign check: in the north (cot > 0, cos > 0) a westerly jet gives dr/dthe > 0,
+// i.e. density rising toward the equator — pressure falling poleward, which is
+// what supports a westerly. In the south cos(the) < 0 flips it, correctly.
+//
+// C is the same coefficient the RHS uses, so the state is balanced against the
+// model's own Coriolis rather than an idealised one; with use_coriolis = false
+// it reduces to pure cyclostrophic (centrifugal) balance, which is still
+// self-consistent because that term comes from the same spherical metric.
+//
+// The integration constant is fixed by removing the sin(theta)-weighted mean at
+// each level, so the balance redistributes mass in latitude without adding any.
+// ----------------------------------------------------------------------------
+inline void InitVariables::initBalancedState(){
+    cout << endl << "      ASTIM: initBalancedState begin ......................." << endl;
+
+    auto begin = std::chrono::high_resolution_clock::now();
+
+    const int j_eq = (m.jm - 1) / 2;
+    const double C = m.use_coriolis
+        ? 2.0 * m.omega * m.r_earth / m.a_0 * m.coriolis_scale
+        : 0.0;
+
+    double max_add = 0.0;
+
+    #pragma omp parallel for schedule(static) reduction(max: max_add)
+    for(int i = 0; i < m.im; i++){
+        const double rm = m.rad.z[i];
+
+        // Zonal means: the balance is a zonally symmetric background property,
+        // and w_atm varies with k only through the land mask.
+        std::vector<double> wbar(m.jm, 0.0), tbar(m.jm, 0.0), rbal(m.jm, 0.0);
+        for(int j = 0; j < m.jm; j++){
+            double ws = 0.0, ts = 0.0;
+            for(int k = 0; k < m.km; k++){
+                ws += m.w_atm.x[i][j][k];
+                ts += m.t.x[i][j][k];
+            }
+            wbar[j] = ws / (double)m.km;
+            tbar[j] = ts / (double)m.km;
+        }
+
+        auto integrand = [&](int j, double r_here){
+            const double the    = m.the.z[j];
+            const double sinthe = std::max(0.4, sin(the));      // same polar clamp as the RHS
+            const double cotthe = cos(the) / sinthe;
+            const double w      = wbar[j];
+            const double tt     = std::max(0.1, tbar[j]);
+            return (w * w * cotthe + C * cos(the) * w * rm) * (1.0 + r_here) / tt;
+        };
+
+        // Trapezoid out of the equator in both directions; the predictor step is
+        // needed because the integrand depends on r through r_c = 1 + r.
+        for(int j = j_eq; j < m.jm - 1; j++){
+            const double f0 = integrand(j, rbal[j]);
+            rbal[j+1] = rbal[j] + 0.5 * m.dthe * (f0 + integrand(j+1, rbal[j] + m.dthe * f0));
+        }
+        for(int j = j_eq; j > 0; j--){
+            const double f0 = integrand(j, rbal[j]);
+            rbal[j-1] = rbal[j] - 0.5 * m.dthe * (f0 + integrand(j-1, rbal[j] - m.dthe * f0));
+        }
+
+        double wsum = 0.0, num = 0.0;
+        for(int j = 0; j < m.jm; j++){
+            const double aw = sin(m.the.z[j]);
+            wsum += aw;
+            num  += aw * rbal[j];
+        }
+        const double mean = (wsum > 0.0) ? num / wsum : 0.0;
+
+        for(int j = 0; j < m.jm; j++){
+            const double add = rbal[j] - mean;
+            if(std::fabs(add) > max_add) max_add = std::fabs(add);
+            for(int k = 0; k < m.km; k++){
+                m.r.x[i][j][k]  += add;
+                m.rn.x[i][j][k]  = m.r.x[i][j][k];
+            }
+        }
+    }
+
+    cout << "      balancing density perturbation: max |dr| = " << max_add
+         << " (non-dim, vs 1.0 background)" << endl;
+
+    auto end = std::chrono::high_resolution_clock::now();
+    auto elapsed = std::chrono::duration_cast<std::chrono::nanoseconds>(end - begin);
+    printf(" time measured: %.3f seconds for initBalancedState\n", elapsed.count() * 1e-9);
+
+    cout << "      ASTIM: initBalancedState end ......................." << endl;
     return;
 }
 /*

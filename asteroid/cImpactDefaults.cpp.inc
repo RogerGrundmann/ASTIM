@@ -27,6 +27,8 @@ void cImpactModel::SetDefaultConfig() {
   jr = 75;
   kr = 275;
   use_basic_circulation = true;
+  shapiro_radial_velocity = 1.0;
+  use_balanced_state = true;
   use_coriolis = true;
   omega = 7.29e-05;
   r_earth = 6371000.0;
