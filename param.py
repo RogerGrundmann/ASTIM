@@ -51,6 +51,27 @@ def main():
 #            ('use_basic_circulation', 'lay down a steady Hadley/Ferrel/polar cell velocity field as base flow', 'bool', False),
             ('use_basic_circulation', 'lay down a steady Hadley/Ferrel/polar cell velocity field as base flow', 'bool', True),
 
+# Coriolis. ASTIM had no rotation at all, so a prescribed zonal jet had nothing
+# to balance it and spun down with an e-folding time of ~113 s. The traditional
+# approximation is used (keep only the radial component of Omega): the
+# theta/phi momentum equations gain +2*Om*cos(the)*w and -2*Om*cos(the)*v.
+#
+# coriolis_coeff below is the NON-DIMENSIONAL 2*Omega*L/a_0. Which L is the open
+# question, because the code's spherical metric is not Earth-scaled: rad runs
+# 1.0 -> 2.0 in units of L_atm, so one degree of latitude is rm*dthe*L_atm =
+# 349 m rather than 111 km.
+#   L = L_atm    -> 2*Om*L_atm/a_0    = 8.8e-3, Rossby ~ 15  (rotation barely acts)
+#   L = r_earth  -> 2*Om*r_earth/a_0  = 2.82,   Rossby ~ 0.05 (Earth-like)
+# The second is the default: it is what makes rotation act on the resolved
+# latitudes, and it matches what ATOM_Precipitation found when its own
+# L_atm-based coefficient left the trades unregenerated (ATM_CORIOLIS_SCALE).
+# coriolis_scale is a plain multiplier on top, for sweeping.
+
+            ('use_coriolis', 'include the Coriolis force (traditional approximation)', 'bool', True),
+            ('omega', 'angular velocity of the earth in rad/s', 'double', 7.29e-5),
+            ('r_earth', 'mean earth radius in m, sets the Coriolis length scale', 'double', 6371000.0),
+            ('coriolis_scale', 'multiplier on the Coriolis coefficient 2*omega*r_earth/a_0 (1.0 = nominal)', 'double', 1.0),
+
             ('tropopause_pole', 'tropopause height at the poles in m', 'double', 8000.0),
             ('tropopause_equator', 'tropopause height at the equator in m', 'double', 15000.0),
 

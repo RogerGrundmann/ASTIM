@@ -28,6 +28,10 @@ cdef extern from "cImpactModel.h":
         int jr
         int kr
         bool use_basic_circulation
+        bool use_coriolis
+        double omega
+        double r_earth
+        double coriolis_scale
         double tropopause_pole
         double tropopause_equator
         int nm

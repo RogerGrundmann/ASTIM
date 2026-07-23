@@ -27,6 +27,10 @@ void cImpactModel::SetDefaultConfig() {
   jr = 75;
   kr = 275;
   use_basic_circulation = true;
+  use_coriolis = true;
+  omega = 7.29e-05;
+  r_earth = 6371000.0;
+  coriolis_scale = 1.0;
   tropopause_pole = 8000.0;
   tropopause_equator = 15000.0;
   nm = 200;

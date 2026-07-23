@@ -557,6 +557,31 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
         + m.u.x[i][j][k] * d2cdrdt
         + m.v.x[i][j][k]/rm * d2cdthedt
         + m.w.x[i][j][k]/rmsinthe * d2cdphidt;
+
+    // ------------------------------------------------------------------
+    // Coriolis, traditional approximation (keep only Omega_r = Omega cos(the);
+    // the non-traditional Omega_the terms are dropped, as in ATOM). With the
+    // colatitude convention the0 = 0 at the north pole, v south-positive and
+    // w east-positive, the MOMENTUM equations gain
+    //     dv/dt += + C cos(the) * w
+    //     dw/dt += - C cos(the) * v
+    // But this solver integrates the TIME-DIFFERENTIATED momentum equations
+    //     d2v/dt2 = - K_v v - K_dv zv - fv,
+    // so what enters here is d/dt of the above, and a term appearing in dv/dt
+    // as +X contributes -dX/dt to fv (compare the pressure-gradient term
+    // a2/(r_c*rm) * d2rdthedt against its -(dr/dthe)/rm form in the momentum
+    // equation). cos(the) is time-independent, so:
+    //     fv -= C cos(the) * zw
+    //     fw += C cos(the) * zv
+    // No dt factor: RK4 applies its own. ATOM carried an extra *dt here for a
+    // while, which made Coriolis enter as dt^2 and left it ~1/dt too weak
+    // against advection — the trades never regenerated.
+    if(m.use_coriolis){
+        const double coriolis_coeff =
+            2.0 * m.omega * m.r_earth / m.a_0 * m.coriolis_scale;
+        m.fv.x[i][j][k] -= coriolis_coeff * costhe * dwdt;
+        m.fw.x[i][j][k] += coriolis_coeff * costhe * dvdt;
+    }
 /*
     // Velocity (u, v, w) diffusion — kinematic viscosity (proper diffusion-of-z
     // form). Applied after fu / fv / fw are set so the assignments above don't

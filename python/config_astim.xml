@@ -21,6 +21,10 @@
         <jr>75</jr>  <!-- lateral center position of density disturbance (int) -->
         <kr>275</kr>  <!-- longitudinal center position of density disturbance (int) -->
         <use_basic_circulation>true</use_basic_circulation>  <!-- lay down a steady Hadley/Ferrel/polar cell velocity field as base flow (bool) -->
+        <use_coriolis>true</use_coriolis>  <!-- include the Coriolis force (traditional approximation) (bool) -->
+        <omega>7.29e-05</omega>  <!-- angular velocity of the earth in rad/s (double) -->
+        <r_earth>6371000.0</r_earth>  <!-- mean earth radius in m, sets the Coriolis length scale (double) -->
+        <coriolis_scale>1.0</coriolis_scale>  <!-- multiplier on the Coriolis coefficient 2*omega*r_earth/a_0 (1.0 = nominal) (double) -->
         <tropopause_pole>8000.0</tropopause_pole>  <!-- tropopause height at the poles in m (double) -->
         <tropopause_equator>15000.0</tropopause_equator>  <!-- tropopause height at the equator in m (double) -->
         <nm>200</nm>  <!-- max number of time steps per run (int) -->

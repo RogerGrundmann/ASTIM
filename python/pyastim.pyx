@@ -272,6 +272,42 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.use_basic_circulation = <bool> value
     
+    property use_coriolis:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_coriolis
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_coriolis = <bool> value
+    
+    property omega:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.omega
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.omega = <double> value
+    
+    property r_earth:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.r_earth
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.r_earth = <double> value
+    
+    property coriolis_scale:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.coriolis_scale
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.coriolis_scale = <double> value
+    
     property tropopause_pole:
         def __get__(Impact self):
             self._check_alive()

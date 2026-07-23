@@ -31,6 +31,10 @@
     Config::FillIntWithElement(elem_asteroid, "jr", jr);
     Config::FillIntWithElement(elem_asteroid, "kr", kr);
     Config::FillBoolWithElement(elem_asteroid, "use_basic_circulation", use_basic_circulation);
+    Config::FillBoolWithElement(elem_asteroid, "use_coriolis", use_coriolis);
+    Config::FillDoubleWithElement(elem_asteroid, "omega", omega);
+    Config::FillDoubleWithElement(elem_asteroid, "r_earth", r_earth);
+    Config::FillDoubleWithElement(elem_asteroid, "coriolis_scale", coriolis_scale);
     Config::FillDoubleWithElement(elem_asteroid, "tropopause_pole", tropopause_pole);
     Config::FillDoubleWithElement(elem_asteroid, "tropopause_equator", tropopause_equator);
     Config::FillIntWithElement(elem_asteroid, "nm", nm);
