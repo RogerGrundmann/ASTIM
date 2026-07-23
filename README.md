@@ -1,7 +1,7 @@
 # ASTIM
 
 **Asteroid Impact Model** — a 3-D atmospheric simulation of the Chicxulub event,
-the asteroid impact ~65 million years ago that struck the Yucatán peninsula
+the asteroid impact ~66 million years ago that struck the Yucatán peninsula
 (Mexico) at the close of the Cretaceous. The model tracks the resulting impact
 plume as it expands from the strike point and propagates around the entire
 planetary atmosphere, transporting heat, momentum, and dust across the globe.
@@ -10,7 +10,7 @@ impact occurences.
 
 ## Scope
 
-- Impact location and time — Yucatán, ~65 Ma (Cretaceous–Paleogene boundary).
+- Impact location and time — Yucatán, ~66 Ma (Cretaceous–Paleogene boundary).
 - The plume is followed as it spreads through the **complete** atmosphere, not
   only locally above the impact: shock-front reflection, refraction, and global
   redistribution of the disturbance are all part of the simulated regime.
