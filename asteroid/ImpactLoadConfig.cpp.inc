@@ -39,6 +39,8 @@
     Config::FillDoubleWithElement(elem_asteroid, "coriolis_scale", coriolis_scale);
     Config::FillDoubleWithElement(elem_asteroid, "tropopause_pole", tropopause_pole);
     Config::FillDoubleWithElement(elem_asteroid, "tropopause_equator", tropopause_equator);
+    Config::FillBoolWithElement(elem_asteroid, "use_cell_relaxation", use_cell_relaxation);
+    Config::FillDoubleWithElement(elem_asteroid, "cell_relax_tau", cell_relax_tau);
     Config::FillIntWithElement(elem_asteroid, "nm", nm);
     Config::FillIntWithElement(elem_asteroid, "nm_last", nm_last);
     Config::FillIntWithElement(elem_asteroid, "n_print_max", n_print_max);

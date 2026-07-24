@@ -337,6 +337,11 @@ void cImpactModel::writeData(std::string &bathymetry_name, string& filepath, int
 
     auto begin = std::chrono::high_resolution_clock::now();
 
+    // Refresh the reported background (u_atm/v_atm/w_atm) as the live zonal mean
+    // of the evolving total field before the writers consume it, so u_pert is the
+    // impact departure from a background that responds to the impact.
+    updateBackgroundCirculation();
+
     int i_radial = 1;
     paraview_vtk_radial(bathymetry_name, i_radial, n);
 

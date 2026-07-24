@@ -344,6 +344,24 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.tropopause_equator = <double> value
     
+    property use_cell_relaxation:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_cell_relaxation
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_cell_relaxation = <bool> value
+    
+    property cell_relax_tau:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.cell_relax_tau
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.cell_relax_tau = <double> value
+    
     property nm:
         def __get__(Impact self):
             self._check_alive()

@@ -118,6 +118,17 @@ private:
     void ImpactSoundOutBinary(const string &path, int n);
     void ImpactSoundInBinary(const string &path);
     void writeData(std::string &bathymetry_name, string& filepath, int n);
+    // Refresh u_atm/v_atm/w_atm as the live zonal mean (over the phi index k) of
+    // the evolving total field u/v/w. After init the background is no longer the
+    // frozen prescribed jet: it responds to the impact, and the impact response
+    // u_pert = u - u_atm is the departure from that responding mean.
+    void updateBackgroundCirculation();
+    // Capture the zonal mean of the prescribed cells (u_atm/v_atm) into
+    // u_cell_ref/v_cell_ref. Runs at every startup, before u/v/w are seeded.
+    void captureCellReference();
+    // Relax the zonal mean of u/v toward u_cell_ref/v_cell_ref each step, uniform
+    // across longitude, so the impact departure (u_pert) is preserved.
+    void relaxCellsToReference();
     void initMsg();
     void print_welcome_msg();
     void ValueLimitationImp();
@@ -141,9 +152,18 @@ private:
     Array p_stat_bg;                                                                        // hydrostatic background pressure (frozen at init)
     Array rho_bg;                                                                           // hydrostatic background density  (frozen at init)
 
+    // Background circulation: the prescribed jet at init (seeded into u/v/w),
+    // then the live zonal mean of the evolving total field during the run
+    // (see updateBackgroundCirculation). u_pert = u - u_atm is the impact response.
     Array u_atm;                                                                                    // u-component velocity component in r-direction
     Array v_atm;                                                                                    // v-component velocity component in theta-direction
     Array w_atm;                                                                                // w-component velocity component in phi-direction
+
+    // Frozen zonal mean of the PRESCRIBED cells, captured once at init. The cell
+    // relaxation nudges the live zonal mean of u/v back toward these so the
+    // Hadley/Ferrel/polar cells persist (see relaxCellsToReference). Constant in k.
+    Array u_cell_ref;
+    Array v_cell_ref;
 
     Array u;                                                                                    // u-component velocity component in r-direction
     Array v;                                                                                    // v-component velocity component in theta-direction

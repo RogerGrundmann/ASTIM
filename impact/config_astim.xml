@@ -29,6 +29,8 @@
         <coriolis_scale>1.0</coriolis_scale>  <!-- multiplier on the Coriolis coefficient 2*omega*r_earth/a_0 (1.0 = nominal) (double) -->
         <tropopause_pole>8000.0</tropopause_pole>  <!-- tropopause height at the poles in m (double) -->
         <tropopause_equator>15000.0</tropopause_equator>  <!-- tropopause height at the equator in m (double) -->
+        <use_cell_relaxation>true</use_cell_relaxation>  <!-- relax the zonal-mean meridional circulation toward the prescribed Hadley/Ferrel/polar cells so they persist (bool) -->
+        <cell_relax_tau>5.0</cell_relax_tau>  <!-- e-folding time in seconds for the cell relaxation (smaller = stronger; only the zonal mean is nudged, so u_pert is preserved) (double) -->
         <nm>200</nm>  <!-- max number of time steps per run (int) -->
         <nm_last>100</nm_last>  <!-- absolute step count from previous run (0 = fresh start) (int) -->
         <n_print_max>20</n_print_max>  <!-- number of time steps before printing results (int) -->

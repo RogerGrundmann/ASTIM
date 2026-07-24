@@ -132,16 +132,24 @@ void cImpactModel::Run(){
     // saved with the absolute step number so the next run can resume.
     const int n_target = nm_last + nm;
 
-    // Steady atmospheric circulation as the base velocity field. Recomputed on
-    // every startup (including resumes) because the transfer file does not
-    // persist u_atm/v_atm/w_atm — the field is deterministic from grid + a_0,
-    // so regenerating it reproduces the original run's basic flow exactly.
+    // Prescribed steady circulation as the INITIAL background/base velocity
+    // field. Recomputed on every startup (including resumes) because the transfer
+    // file does not persist u_atm/v_atm/w_atm — the prescribed field is
+    // deterministic from grid + a_0, so regenerating it reproduces the original
+    // run's initial basic flow exactly. It is seeded into u/v/w by initVelocity
+    // and evolves there; during the run updateBackgroundCirculation() overwrites
+    // u_atm/v_atm/w_atm with the live zonal mean of that evolving field, so the
+    // reported background responds to the impact rather than staying frozen.
     if(use_basic_circulation){
         init_tropopause_layers();
         VelocityInitializer(*this).compute();
         damp_wiggles(u_atm, nullptr, true, true, true);
         damp_wiggles(v_atm, nullptr, true, true, true);
         damp_wiggles(w_atm, nullptr, true, true, true);
+        // Freeze the prescribed cells' zonal mean as the relaxation target. Done
+        // on every startup (including resumes), before u/v/w are seeded, while
+        // u_atm/v_atm still hold the prescribed field rather than the live mean.
+        captureCellReference();
     }
 
     // Radial Shapiro on the velocity family is the dominant jet-momentum sink
@@ -260,6 +268,11 @@ void cImpactModel::Run(){
             damp_velocity(zw);
         }
 
+        // Hold the prescribed Hadley/Ferrel/polar cells against their natural
+        // collapse by relaxing the zonal-mean meridional flow toward them. Runs
+        // every step; touches only the mean, so the impact response is preserved.
+        relaxCellsToReference();
+
         MachNumber();
         Residuum();
 
@@ -316,6 +329,130 @@ void cImpactModel::Run(){
 
     return;
 }
+/*
+*
+*/
+// ----------------------------------------------------------------------------
+// updateBackgroundCirculation
+//
+// The prescribed jet is only the INITIAL state of u_atm/v_atm/w_atm — it is
+// seeded into u/v/w at init and then evolves there under the full nonlinear RHS,
+// fully two-way coupled with the impact (the circulation advects the impact; the
+// impact deforms the circulation). This routine keeps the *background* the model
+// reports in step with that evolution by redefining it as the zonal mean of the
+// live total field:
+//
+//     u_atm(i,j,*) = mean_k u(i,j,k)          (likewise v_atm, w_atm)
+//
+// so the impact response written to file, u_pert = u - u_atm, is the departure
+// from a mean that has itself responded to the impact, not from a frozen jet.
+//
+// The mean is taken over the 360 distinct meridians k = 0 .. km-2; k = km-1 is
+// the wrap-around duplicate of k = 0 and is excluded so it is not counted twice.
+// The result is a zonally symmetric field, written into every k.
+// ----------------------------------------------------------------------------
+void cImpactModel::updateBackgroundCirculation(){
+    const int nk = km - 1;                          // distinct meridians (phi periodic)
+
+    #pragma omp parallel for collapse(2) schedule(static)
+    for(int i = 0; i < im; i++){
+        for(int j = 0; j < jm; j++){
+            double us = 0.0, vs = 0.0, ws = 0.0;
+            for(int k = 0; k < nk; k++){
+                us += u.x[i][j][k];
+                vs += v.x[i][j][k];
+                ws += w.x[i][j][k];
+            }
+            const double um = us / (double)nk;
+            const double vm = vs / (double)nk;
+            const double wm = ws / (double)nk;
+            for(int k = 0; k < km; k++){
+                u_atm.x[i][j][k] = um;
+                v_atm.x[i][j][k] = vm;
+                w_atm.x[i][j][k] = wm;
+            }
+        }
+    }
+    return;
+}
+/*
+*
+*/
+// ----------------------------------------------------------------------------
+// captureCellReference
+//
+// Freeze the zonal mean of the prescribed cells (u_atm/v_atm as laid down by
+// VelocityInitializer) into u_cell_ref/v_cell_ref, the target the relaxation
+// pulls the live mean back toward. Averaged over the km-1 distinct meridians
+// and written into every k (constant in longitude).
+// ----------------------------------------------------------------------------
+void cImpactModel::captureCellReference(){
+    const int nk = km - 1;
+    #pragma omp parallel for collapse(2) schedule(static)
+    for(int i = 0; i < im; i++){
+        for(int j = 0; j < jm; j++){
+            double us = 0.0, vs = 0.0;
+            for(int k = 0; k < nk; k++){
+                us += u_atm.x[i][j][k];
+                vs += v_atm.x[i][j][k];
+            }
+            const double um = us / (double)nk;
+            const double vm = vs / (double)nk;
+            for(int k = 0; k < km; k++){
+                u_cell_ref.x[i][j][k] = um;
+                v_cell_ref.x[i][j][k] = vm;
+            }
+        }
+    }
+    return;
+}
+/*
+*
+*/
+// ----------------------------------------------------------------------------
+// relaxCellsToReference
+//
+// Newtonian relaxation of the meridional circulation toward the prescribed
+// cells. A dry unforced overturning is not a steady state, so the prescribed
+// Hadley/Ferrel/polar cells collapse within ~100 steps; this nudges them back.
+//
+// Only the ZONAL MEAN of u/v is relaxed, applied as a uniform shift across all
+// longitudes at each (i,j):
+//     u(i,j,k) += alpha * ( u_cell_ref(i,j) - mean_k u(i,j,.) )
+// so the departure from the mean — the impact response u_pert — is preserved
+// exactly. w (the zonal jet) is left to the density balance that already holds
+// it. alpha = dt_phys / tau, with dt_phys = dt * L_atm / a_0.
+// ----------------------------------------------------------------------------
+void cImpactModel::relaxCellsToReference(){
+    if(!use_cell_relaxation || cell_relax_tau <= 0.0) return;
+
+    const int nk = km - 1;
+    double alpha = (dt * L_atm / a_0) / cell_relax_tau;   // fraction relaxed per step
+    if(alpha > 1.0) alpha = 1.0;
+
+    #pragma omp parallel for collapse(2) schedule(static)
+    for(int i = 0; i < im; i++){
+        for(int j = 0; j < jm; j++){
+            double us = 0.0, vs = 0.0;
+            for(int k = 0; k < nk; k++){
+                us += u.x[i][j][k];
+                vs += v.x[i][j][k];
+            }
+            const double du = alpha * (u_cell_ref.x[i][j][0] - us / (double)nk);
+            const double dv = alpha * (v_cell_ref.x[i][j][0] - vs / (double)nk);
+            for(int k = 0; k < km; k++){
+                u.x[i][j][k] += du;
+                v.x[i][j][k] += dv;
+                un.x[i][j][k] = u.x[i][j][k];
+                vn.x[i][j][k] = v.x[i][j][k];
+            }
+        }
+    }
+    return;
+}
+/*
+*
+*/
 /*
     r.printArray(im,jm,km);
     u.printArray(im, jm, km, a_0);
@@ -382,6 +519,8 @@ void cImpactModel::resetArrays(){
     u_atm.initArray(im, jm, km, 0.0);
     v_atm.initArray(im, jm, km, 0.0);
     w_atm.initArray(im, jm, km, 0.0);
+    u_cell_ref.initArray(im, jm, km, 0.0);
+    v_cell_ref.initArray(im, jm, km, 0.0);
 
     u.initArray(im, jm, km, 0.0);
     v.initArray(im, jm, km, 0.0);

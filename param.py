@@ -94,6 +94,16 @@ def main():
             ('tropopause_pole', 'tropopause height at the poles in m', 'double', 8000.0),
             ('tropopause_equator', 'tropopause height at the equator in m', 'double', 15000.0),
 
+# The prescribed Hadley/Ferrel/polar cells are not a balanced steady state (a dry
+# unforced meridional overturning has nothing to hold it), so they collapse into a
+# single growing cell within ~100 steps. This relaxes the ZONAL MEAN of u/v back
+# toward the prescribed cells each step; because only the mean is nudged (uniformly
+# across longitude) the impact's departure from the mean (u_pert) is untouched.
+# cell_relax_tau is the e-folding time in seconds; smaller = stronger.
+
+            ('use_cell_relaxation', 'relax the zonal-mean meridional circulation toward the prescribed Hadley/Ferrel/polar cells so they persist', 'bool', True),
+            ('cell_relax_tau', 'e-folding time in seconds for the cell relaxation (smaller = stronger; only the zonal mean is nudged, so u_pert is preserved)', 'double', 5.0),
+
 # nm = max number of time steps per run.
 # nm_last = absolute step count produced by the previous run (0 = fresh start).
 # The run loops over n = nm_last+1 .. nm_last+nm and saves a transfer file
