@@ -5,8 +5,13 @@ the asteroid impact ~66 million years ago that struck the Yucatán peninsula
 (Mexico) at the close of the Cretaceous. The model tracks the resulting impact
 plume as it expands from the strike point and propagates around the entire
 planetary atmosphere, transporting heat, momentum, and dust across the globe.
-A basic circulation atmospheric flow can be added to observe the transport of the 
-impact occurences. 
+
+An optional **background atmospheric circulation** — a prescribed zonal jet plus
+Hadley/Ferrel/polar overturning cells — can be switched on so that the impact is
+carried by, and in turn deforms, a realistic global flow. The impact and the
+circulation are advanced together in the single velocity field and are therefore
+two-way coupled; the impact response is recovered diagnostically as the departure
+from the (live) zonal-mean background (see *Background circulation & coupling*).
 
 ## Scope
 
@@ -24,8 +29,13 @@ impact occurences.
 - 3-D, compressible Euler equations on a spherical-shell grid (radial, lateral,
   longitudinal).
 - Each scalar equation is split into two coupled 1st-order ODEs and integrated
-  with a 4-stage Runge–Kutta scheme; the spatial operator uses centred
-  finite differences with periodic-φ, polar-θ, and reflecting bottom boundaries.
+  with a 4-stage Runge–Kutta scheme. Advective first derivatives use a
+  minmod slope-limited upwind reconstruction (to suppress 2Δx odd–even
+  decoupling at steep fronts); second-derivative terms stay centred. Boundaries
+  are periodic in φ, 2-point Neumann at the poles (θ) and outer radius, and
+  reflecting at the bottom topography.
+- The **Coriolis force** (traditional approximation) is included, scalable via
+  `coriolis_scale`.
 - Wall reflection at the topography uses a tabulated von-Neumann two-shock
   reflection model (regular vs. Mach reflection) keyed to the local
   Mach number and incidence angle.
@@ -35,16 +45,43 @@ impact occurences.
 ## Physics & Numerics
 
 - **Domain:** spherical shell, 41 × 181 × 361 grid points (r × θ × φ), ~2.7 million cells
-- **Vertical extent:** 0 → 16 km (atmospheric column above the impact surface)
-- **Dynamics:** finite-difference discretisation of the 3-D compressible Euler equations in spherical coordinates; each scalar equation split into two coupled 1st-order ODEs
-- **Time integration:** 4th-order Runge–Kutta inner loop, characteristic time `L_atm/a_0 ≈ 47 s`
+- **Vertical extent:** 0 → 20 km (`L_atm`, atmospheric column above the impact surface)
+- **Dynamics:** finite-difference discretisation of the 3-D compressible Euler equations in spherical coordinates; each scalar equation split into two coupled 1st-order ODEs; slope-limited upwind advection; Coriolis (traditional approximation)
+- **Time integration:** 4-stage Runge–Kutta inner loop; `dt = 0.001` non-dim, characteristic time `L_atm/a_0 ≈ 61 s` (so 1000 steps ≈ 61 s of physical time)
 - **Parallelism:** OpenMP shared-memory threading
-- **Initial state:** density and dust disturbance centred on the impact site (Yucatán); standard-atmosphere temperature profile; Shapiro 1-2-1 wiggle-damping applied to all initial fields
+- **Initial state:** density and dust disturbance centred on the impact site (Yucatán); standard-atmosphere temperature profile; optional balanced meridional density structure supporting the prescribed jet; Shapiro 1-2-1 wiggle-damping applied to all initial fields
 - **Boundary conditions:**
   - Periodic in longitude (φ); 2-point Neumann at poles (θ) and outer radius
   - Bottom boundary follows the **EarthByte** late-Cretaceous topography
   - Wall reflection uses a tabulated von-Neumann two-shock model (regular vs. Mach reflection) keyed to local Mach and incidence angle, with a stability-driven cap on the reflection factor
-- **Stability aids:** periodic Shapiro damping inside the time loop; value-limiting clamps on temperature and dust concentration
+- **Stability aids:** periodic Shapiro damping inside the time loop (the radial pass on velocity is separately scalable, as it is the dominant jet-momentum sink); value-limiting clamps on temperature and dust concentration
+
+---
+
+## Background circulation & coupling
+
+With `use_basic_circulation` on, a steady global flow is laid down at start-up and
+seeded into the prognostic velocity field:
+
+- a **zonal jet** (`w`), kept from spinning down by `initBalancedState`, which
+  gives the initial density field the meridional structure the jet requires
+  (`use_balanced_state`);
+- **Hadley/Ferrel/polar overturning cells** (`u, v` in the meridional plane).
+
+Because the impact disturbance is added to the *same* velocity field, the
+circulation advects the impact and the impact deforms the circulation — a genuine
+two-way coupling through the nonlinear dynamics.
+
+- **Live background diagnostic:** `u_atm/v_atm/w_atm` are (re)computed each output
+  as the **zonal mean** of the evolving total field, so the reported background
+  responds to the impact rather than being frozen. The impact response is the
+  departure `u_pert = u − u_atm` (likewise `v_pert`, `w_pert`).
+- **Cell persistence:** a dry, unforced meridional overturning is not a steady
+  state, so the prescribed cells would otherwise collapse within ~100 steps.
+  `use_cell_relaxation` nudges the zonal mean of `u, v` back toward the prescribed
+  cells with e-folding time `cell_relax_tau` (seconds). Only the mean is nudged —
+  a uniform shift across longitude — so `u_pert` (the impact response) is
+  preserved exactly.
 
 ---
 
@@ -56,7 +93,9 @@ impact occurences.
 | `t`    | temperature | `t_0` (K) |
 | `p`    | pressure (diagnostic) | MPa, derived from `ρc²/γ` |
 | `c`    | dust concentration | `c_0_land` |
-| `u, v, w` | velocity components (radial, lateral, longitudinal) | `a_0` |
+| `u, v, w` | total velocity components (radial, lateral, longitudinal) | `a_0` |
+| `u_atm, v_atm, w_atm` | background circulation (live zonal mean) | `a_0` |
+| `u_pert, v_pert, w_pert` | impact response (total − background) | `a_0` |
 | `z*`   | first time-derivative of each primary field | `(scale · a_0/L_atm)` |
 | `Mach` | local Mach number | dimensionless |
 
@@ -71,6 +110,7 @@ ASTIM/
 ├── lib/              # array types, config parser, FFT, utilities
 ├── cli/              # command-line driver (yucatan)
 ├── python/           # Cython bindings (pyastim) + driver scripts
+│   └── movies/       # scripts that render output slices to animated GIFs
 ├── impact/           # run directory (XML config, Jupyter notebook, output)
 ├── data/             # paleotopography (EarthByte) and run data
 ├── paper/            # documentation / publication drafts
@@ -108,8 +148,13 @@ the model; it runs automatically as part of the build.
 
 ### Command-line
 
+The driver takes a config path and an XML file name. Run it from the config's
+directory, since `bathymetry_path` in the config is resolved relative to the
+working directory:
+
 ```bash
-./cli/yucatan cli/config_astim.xml
+cd cli
+./yucatan . config_astim.xml
 ```
 
 ### Python
@@ -131,11 +176,47 @@ The reference notebook is `impact/YUCATAN.ipynb` (driven through `pyastim`).
 ### Continuing a run
 
 `nm` is the maximum number of time steps **per run**. After a run finishes, a
-transfer file `[<bathymetry>]_ImpactSound_<N>.transfer` is written, where `N` is
-the absolute step reached. To continue, set `nm_last = N` in the config and
-launch again — the run will load that state and advance for another `nm` steps.
+restart (transfer) file `[<bathymetry>]_ImpactSound_<N>.bin` is written (binary by
+default; `transfer_binary = false` for ASCII `.transfer`), where `N` is the
+absolute step reached. To continue, set `nm_last = N` in the config and launch
+again — the run loads that state and advances for another `nm` steps.
+Intermediate checkpoints can be written on their own cadence via
+`checkpoint_interval`.
 
-Output is written as VTK / VTS files for visualisation in ParaView.
+### Output & visualisation
+
+Output is written into `<output_path>-<Ma>/` (e.g. `output-66/`) as VTK/VTS files
+for ParaView, every `n_print_max` steps:
+
+- `*_radial_<i>_<n>.vtk` — horizontal (lat × lon) slice near the surface
+- `*_zonal_<k>_<n>.vtk` — meridional (lat × height) slice at one longitude
+- `*_longal_<j>_<n>.vtk` — zonal (lon × height) slice at one latitude
+- `*_panorama_<n>.vts` — full 3-D structured grid (carries `Velocity`,
+  `Velocity_Atm`, `Velocity_Pert`)
+
+The slices carry the total, background (`*_atm`) and impact-response (`*_pert`)
+velocity as both scalar components and in-plane vectors. The scripts in
+`python/movies/` render these into animated GIFs (see the movies below).
+
+---
+
+## Key configuration
+
+Selected parameters in `config_astim.xml` (full list generated by `param.py`):
+
+| Parameter | Meaning |
+|-----------|---------|
+| `Ma` | time slice in Ma (66 = Chicxulub) |
+| `nm`, `nm_last` | steps this run / absolute step already reached (restart) |
+| `n_print_max` | steps between ParaView outputs |
+| `checkpoint_interval` | steps between restart checkpoints (0 = end only) |
+| `jr`, `kr` | lateral / longitudinal centre of the impact disturbance |
+| `use_basic_circulation` | lay down the prescribed jet + overturning cells |
+| `use_balanced_state` | balance the initial density against the jet |
+| `use_coriolis`, `coriolis_scale` | Coriolis force and its multiplier |
+| `use_cell_relaxation`, `cell_relax_tau` | keep the Hadley/Ferrel/polar cells alive (e-folding time, s) |
+| `shapiro_radial_velocity` | strength of the radial Shapiro pass on velocity (jet-momentum sink) |
+| `transfer_binary` | binary (`.bin`) vs ASCII (`.transfer`) restart files |
 
 ---
 
@@ -148,6 +229,21 @@ Work in progress — preparing for Jupyter-notebook usage.
 ![Optional Text](impact_2.png)
 
 ![Optional Text](impact_3.png)
+
+---
+
+## Movies
+
+Combined multi-panel movie from a 500-step run (66 Ma), one frame every 20 steps:
+the meridional (lat × height), zonal (lon × height), horizontal (lat × lon
+surface map) and dust planes side by side. Streamlines show the in-plane flow;
+shading is vertical velocity (red = rising, blue = sinking), except the dust panel
+(log-scaled dust concentration).
+
+![Combined multi-panel movie](python/combined_movie.gif)
+
+The individual per-plane movies (meridional / zonal / radial / dust) can be
+regenerated with the scripts in [`python/movies/`](python/movies/).
 
 ---
 

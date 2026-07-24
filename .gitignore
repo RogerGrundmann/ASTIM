@@ -33,5 +33,7 @@ __pycache__/
 @eaDir/
 Thumbs.db
 
-# Movie GIFs rendered by python/movies/ (large, regenerable)
+# Per-plane movie GIFs (large, regenerable via python/movies/).
+# Only the combined showcase GIF is kept in the repo.
 python/*_movie.gif
+!python/combined_movie.gif
