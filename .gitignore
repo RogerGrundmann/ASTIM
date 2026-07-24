@@ -32,3 +32,6 @@ __pycache__/
 .DS_Store
 @eaDir/
 Thumbs.db
+
+# Movie GIFs rendered by python/movies/ (large, regenerable)
+python/*_movie.gif
