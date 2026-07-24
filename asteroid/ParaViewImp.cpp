@@ -410,44 +410,32 @@ void cImpactModel::paraview_vtk_zonal(string &bathymetry_name,
     dump_zonal("zw", zw, 1.0, k_zonal, Impact_vtk_zonal_File);
     dump_zonal("residuum", residuum, 1.0, k_zonal, Impact_vtk_zonal_File);
 
-    // In-plane vectors in *plot* coordinates. The zonal plane is laid out with
-    // the same 0.1 spacing per radial and per latitudinal index, so one plot
-    // unit is L_atm/(im-1) = 500 m vertically but R_earth*dthe = 111 km
-    // meridionally. Glyphs or stream tracers fed with the physical (u, v)
-    // therefore come out purely horizontal — the rising/sinking branches are
-    // ~222x too short to close the loop, and the Hadley/Ferrel/polar cells
-    // stay invisible. Exaggerating u by that aspect ratio reproduces the true
-    // parcel trajectory in the picture; use these blocks for streamlines and the
-    // u/v/w scalar blocks above for m/s magnitudes. (The plain-m/s duplicates of
-    // these vectors were dropped as redundant with those scalars.)
-    const double dr_phys   = L_atm / (double)(im - 1);          // m per radial index
-    const double dthe_phys = R_earth * dthe;                    // m per latitudinal index
-    const double vert_exag = dthe_phys / dr_phys;
-
-    Impact_vtk_zonal_File <<  "VECTORS u-v-Cell-plot float" << endl;
+    // In-plane vectors, m/s (a_0 scaling). Both components are true velocity, so
+    // these show the actual meridional flow for glyphs and streamlines. (The
+    // aspect-exaggerated *-plot variants were dropped: they multiply the vertical
+    // component by ~222 to correct the squashed index-space plot, which only
+    // helps when the vertical velocity is tiny; here the plume — and its leakage
+    // into the zonal-mean vertical — makes u dominate and the glyphs go vertical.)
+    Impact_vtk_zonal_File <<  "VECTORS u-v-Cell float" << endl;
     for(int i = 0; i < im; i++){
         for(int j = 0; j < jm; j++){
-            Impact_vtk_zonal_File << u.x[i][j][k_zonal] * a_0 * vert_exag << " "
+            Impact_vtk_zonal_File << u.x[i][j][k_zonal] * a_0 << " "
                 << v.x[i][j][k_zonal] * a_0 << " " << z << endl;
         }
     }
 
-    Impact_vtk_zonal_File <<  "VECTORS u-v-Atm-plot float" << endl;
+    Impact_vtk_zonal_File <<  "VECTORS u-v-Atm float" << endl;
     for(int i = 0; i < im; i++){
         for(int j = 0; j < jm; j++){
-            Impact_vtk_zonal_File << u_atm.x[i][j][k_zonal] * a_0 * vert_exag << " "
+            Impact_vtk_zonal_File << u_atm.x[i][j][k_zonal] * a_0 << " "
                 << v_atm.x[i][j][k_zonal] * a_0 << " " << z << endl;
         }
     }
 
-    // Impact response alone: total minus the steady circulation, in the same
-    // aspect-corrected plot units. This is the field to look at when asking
-    // what the impact does TO the global flow.
-    Impact_vtk_zonal_File <<  "VECTORS u-v-Pert-plot float" << endl;
+    Impact_vtk_zonal_File <<  "VECTORS u-v-Pert float" << endl;
     for(int i = 0; i < im; i++){
         for(int j = 0; j < jm; j++){
-            Impact_vtk_zonal_File
-                << (u.x[i][j][k_zonal] - u_atm.x[i][j][k_zonal]) * a_0 * vert_exag << " "
+            Impact_vtk_zonal_File << (u.x[i][j][k_zonal] - u_atm.x[i][j][k_zonal]) * a_0 << " "
                 << (v.x[i][j][k_zonal] - v_atm.x[i][j][k_zonal]) * a_0 << " " << z << endl;
         }
     }
@@ -526,29 +514,29 @@ void cImpactModel::paraview_vtk_longal(string &bathymetry_name,
     dump_longal("zw", zw, 1.0, j_longal, Impact_vtk_longal_File);
     dump_longal("residuum", residuum, 1.0, j_longal, Impact_vtk_longal_File);
 
-    // As in the zonal writer: aspect-corrected vectors for glyphs/streamlines,
-    // since one plot unit is 500 m in the radial direction and R_earth*cos(lat)*
-    // dphi along the longitude of this section. Use the u/v/w scalar blocks above
-    // for m/s magnitudes; the plain-m/s duplicate vectors were dropped.
-    const double dr_phys   = L_atm / (double)(im - 1);          // m per radial index
-    const double lat_rad   = (90.0 - (double)j_longal) / pi180; // latitude of this section
-    // Clamp the cosine so the polar sections keep a finite exaggeration factor.
-    const double dphi_phys = R_earth * std::max(std::cos(lat_rad), 0.01) * dphi;
-    const double vert_exag = dphi_phys / dr_phys;
-
-    Impact_vtk_longal_File <<  "VECTORS u-w-Cell-plot float" << endl;
+    // In-plane vectors, m/s (a_0 scaling): true (u, w) velocity, for glyphs and
+    // for streamlines where the vertical branch is comparable to the zonal wind.
+    Impact_vtk_longal_File <<  "VECTORS u-w-Cell float" << endl;
     for(int i = 0; i < im; i++){
         for(int k = 0; k < km; k++){
-            Impact_vtk_longal_File << u.x[i][j_longal][k] * a_0 * vert_exag
+            Impact_vtk_longal_File << u.x[i][j_longal][k] * a_0
                 << " " << y << " " << w.x[i][j_longal][k] * a_0 << endl;
         }
     }
 
-    Impact_vtk_longal_File <<  "VECTORS u-w-Atm-plot float" << endl;
+    Impact_vtk_longal_File <<  "VECTORS u-w-Atm float" << endl;
     for(int i = 0; i < im; i++){
         for(int k = 0; k < km; k++){
-            Impact_vtk_longal_File << u_atm.x[i][j_longal][k] * a_0 * vert_exag
+            Impact_vtk_longal_File << u_atm.x[i][j_longal][k] * a_0
                 << " " << y << " " << w_atm.x[i][j_longal][k] * a_0 << endl;
+        }
+    }
+
+    Impact_vtk_longal_File <<  "VECTORS u-w-Pert float" << endl;
+    for(int i = 0; i < im; i++){
+        for(int k = 0; k < km; k++){
+            Impact_vtk_longal_File << (u.x[i][j_longal][k] - u_atm.x[i][j_longal][k]) * a_0
+                << " " << y << " " << (w.x[i][j_longal][k] - w_atm.x[i][j_longal][k]) * a_0 << endl;
         }
     }
 
