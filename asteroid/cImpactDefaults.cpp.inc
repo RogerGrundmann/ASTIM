@@ -35,8 +35,8 @@ void cImpactModel::SetDefaultConfig() {
   coriolis_scale = 1.0;
   tropopause_pole = 8000.0;
   tropopause_equator = 15000.0;
-  use_isothermal_stratosphere = false;
-  use_true_density = false;
+  use_isothermal_stratosphere = true;
+  use_true_density = true;
   use_cell_relaxation = true;
   cell_relax_tau = 5.0;
   nm = 200;

@@ -101,7 +101,7 @@ def main():
 # false reproduces the original start profile bit for bit. Set it the same way
 # for a resumed run: the background is rebuilt at every start.
 
-            ('use_isothermal_stratosphere', 'hold the start temperature constant above the tropopause (false = original profile, cooling up to the lid)', 'bool', False),
+            ('use_isothermal_stratosphere', 'hold the start temperature constant above the tropopause (false = original profile, cooling up to the lid)', 'bool', True),
 
 # The original background density is p/(R T) divided once more by t_0 = 273.15,
 # i.e. 273x too small (0.0043 instead of 1.18 kg/m3 at the equator surface).
@@ -111,7 +111,7 @@ def main():
 # prints rho in kg/m3 (the original output multiplies by r_0 and by 100).
 # false reproduces the original bit for bit.
 
-            ('use_true_density', 'background density p/(R T) in kg/m3, impact pulse unchanged (false = original, 273x too small)', 'bool', False),
+            ('use_true_density', 'background density p/(R T) in kg/m3, impact pulse unchanged (false = original, 273x too small)', 'bool', True),
 
 # The prescribed Hadley/Ferrel/polar cells are not a balanced steady state (a dry
 # unforced meridional overturning has nothing to hold it), so they collapse into a
