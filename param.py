@@ -86,7 +86,7 @@ def main():
 # The direct pressure force in the wind equations always had the right sign.
 # use_correct_pressure_sign = true uses the sign of the first-order equations.
 
-            ('use_correct_pressure_sign', 'pressure part of the acceleration derivatives (density equation, wind advection) with the sign of the momentum equations (false = original, opposite sign)', 'bool', False),
+            ('use_correct_pressure_sign', 'pressure part of the acceleration derivatives (density equation, wind advection) with the sign of the momentum equations (false = original, opposite sign)', 'bool', True),
 
 # Shapiro wiggle-damping. ATOM_Precipitation (1e59daa) identified the RADIAL
 # Shapiro pass on u/v/w as the dominant jet-momentum sink - the jet's vertical
