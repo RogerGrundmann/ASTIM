@@ -228,6 +228,10 @@ inline void InitVariables::initHydrostaticBackground(bool set_temperature){
         }
     }
 
+    // With use_isothermal_stratosphere the profile below stops cooling at the
+    // tropopause layer that the basic circulation already uses.
+    if(m.use_isothermal_stratosphere) m.init_tropopause_layers();
+
     // Step 2: vertical hydrostatic profile for t, p_stat, rho
     #pragma omp parallel for collapse(2)
     for(int k = 0; k < m.km; k++){
@@ -244,8 +248,19 @@ inline void InitVariables::initHydrostaticBackground(bool set_temperature){
                 const double height = (double)i * m.L_atm/(m.im - 1);   // [m]
                 const double s_i    = sqrt(std::max(0.0, 1.0 - height * inv_tu2));
 
-                const double t_curr = t_u * s_i;                        // [K]
-                const double p_val  = m.p_0 * exp(-tu_be * (1.0 - s_i));// [hPa]
+                double t_curr = t_u * s_i;                              // [K]
+                double p_val  = m.p_0 * exp(-tu_be * (1.0 - s_i));      // [hPa]
+
+                // Isothermal above the tropopause: T = T_trop and
+                // p = p_trop * exp(-g (z - z_trop)/(R T_trop)).
+                if(m.use_isothermal_stratosphere && i > m.get_tropopause_layer(j)){
+                    const double z_tr = (double)m.get_tropopause_layer(j)
+                                        * m.L_atm/(m.im - 1);           // [m]
+                    const double s_tr = sqrt(std::max(0.0, 1.0 - z_tr * inv_tu2));
+                    t_curr = t_u * s_tr;
+                    p_val  = m.p_0 * exp(-tu_be * (1.0 - s_tr))
+                             * exp(-m.g * (height - z_tr) / (m.R_air * t_curr));
+                }
 
                 if(set_temperature) m.t.x[i][j][k] = t_curr * inv_t0;   // non-dim
                 m.p_stat.x[i][j][k] = p_val;                            // [hPa]

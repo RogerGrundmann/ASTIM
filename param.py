@@ -94,6 +94,15 @@ def main():
             ('tropopause_pole', 'tropopause height at the poles in m', 'double', 8000.0),
             ('tropopause_equator', 'tropopause height at the equator in m', 'double', 15000.0),
 
+# The COSMO start profile cools all the way to the lid if nothing stops it: at
+# 20 km it gives -209 C over the poles and would reach 0 K at 21.4 km. With
+# use_isothermal_stratosphere the temperature is held constant above the
+# tropopause and p_stat / rho continue hydrostatically on that temperature.
+# false reproduces the original start profile bit for bit. Set it the same way
+# for a resumed run: the background is rebuilt at every start.
+
+            ('use_isothermal_stratosphere', 'hold the start temperature constant above the tropopause (false = original profile, cooling up to the lid)', 'bool', False),
+
 # The prescribed Hadley/Ferrel/polar cells are not a balanced steady state (a dry
 # unforced meridional overturning has nothing to hold it), so they collapse into a
 # single growing cell within ~100 steps. This relaxes the ZONAL MEAN of u/v back

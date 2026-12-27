@@ -34,6 +34,7 @@ double r_earth;
 double coriolis_scale;
 double tropopause_pole;
 double tropopause_equator;
+bool use_isothermal_stratosphere;
 bool use_cell_relaxation;
 double cell_relax_tau;
 int nm;
