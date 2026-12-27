@@ -25,6 +25,7 @@ double c_0_land;
 double c_0_water;
 int jr;
 int kr;
+bool use_impact;
 bool use_basic_circulation;
 double shapiro_radial_velocity;
 bool use_balanced_state;

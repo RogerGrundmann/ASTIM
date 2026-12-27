@@ -44,6 +44,11 @@ def main():
             ('jr', 'lateral center position of density disturbance', 'int', 75),
             ('kr', 'longitudinal center position of density disturbance', 'int', 275),
 
+# use_impact = false starts without the density / temperature pulse and without
+# its dust, everything else unchanged: a control run of the background flow.
+
+            ('use_impact', 'start with the impact pulse and its dust (false = background flow only)', 'bool', True),
+
 # Steady atmospheric circulation as a base velocity field. When true, the
 # Hadley/Ferrel/polar cell profile from VelocityInitializer is laid down before
 # the impact disturbance, so the density bump is advected by the basic flow.

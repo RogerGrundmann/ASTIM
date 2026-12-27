@@ -20,6 +20,7 @@
         <c_0_water>0.0173</c_0_water>  <!-- density of water vapour in kg/m³ (double) -->
         <jr>75</jr>  <!-- lateral center position of density disturbance (int) -->
         <kr>275</kr>  <!-- longitudinal center position of density disturbance (int) -->
+        <use_impact>true</use_impact>  <!-- start with the impact pulse and its dust (false = background flow only) (bool) -->
         <use_basic_circulation>true</use_basic_circulation>  <!-- lay down a steady Hadley/Ferrel/polar cell velocity field as base flow (bool) -->
         <shapiro_radial_velocity>1.0</shapiro_radial_velocity>  <!-- strength multiplier for the radial Shapiro pass on u/v/w (1.0 = original, 0.0 = off) (double) -->
         <use_balanced_state>true</use_balanced_state>  <!-- give the initial density field the meridional structure that balances the prescribed jet (bool) -->

@@ -263,6 +263,15 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.kr = <int> value
     
+    property use_impact:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_impact
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_impact = <bool> value
+    
     property use_basic_circulation:
         def __get__(Impact self):
             self._check_alive()

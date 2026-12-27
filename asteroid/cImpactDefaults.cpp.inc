@@ -26,6 +26,7 @@ void cImpactModel::SetDefaultConfig() {
   c_0_water = 0.0173;
   jr = 75;
   kr = 275;
+  use_impact = true;
   use_basic_circulation = true;
   shapiro_radial_velocity = 1.0;
   use_balanced_state = true;

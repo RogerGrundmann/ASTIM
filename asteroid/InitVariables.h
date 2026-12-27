@@ -75,7 +75,7 @@ inline void InitVariables::initDust(){
     //
     // Inside solid land cells (h == 1) c is forced to zero — no dust embedded
     // in rock.
-    const double c_max = 1.0;                                           // peak non-dim dust at (i=0, jr, kr)
+    const double c_max = m.use_impact ? 1.0 : 0.0;                      // peak non-dim dust at (i=0, jr, kr)
     const int    j_rad = 5;                                             // lateral half-width in cells (≈ ±5° lat/lon)
     const int    i_top = 6;                                             // vertical extent in cells (≈ 3 km at L_atm/40)
     const double inv_jrad = 1.0 / (double)j_rad;
@@ -133,7 +133,7 @@ inline void InitVariables::initDisturbance(){
 //    int ir = 0;                                                         // center above the surface
     int ir = 4;                                                         // center above the surface
 
-    double eps_disturb = 1000.0;                                        // initial pulse amplitude increases density and velocities at location
+    double eps_disturb = m.use_impact ? 1000.0 : 0.0;                   // initial pulse amplitude increases density and velocities at location
 //    double eps_disturb = 100.0;                                         // initial pulse amplitude increases density and velocities at location
 
     double b = 3.0;                                                     //  increases density, decreases velocities, s_0 = 3 * sqrt(0.1)/b (originally))
