@@ -687,7 +687,11 @@ void cImpactModel::MachNumber(){
                 // them from "vanishing" — i.e. lagging behind as the impact
                 // wave moves through — and makes them comparable to t.
 
-                rho.x[i][j][k]    = rho_bg.x[i][j][k]    + r.x[i][j][k] * r_0;
+                // r is relative to a uniform reference (the solver uses 1 + r),
+                // so the switch applies it as a factor on the local background.
+                rho.x[i][j][k]    = use_relative_density_output
+                                  ? rho_bg.x[i][j][k] * (1.0 + r.x[i][j][k])
+                                  : rho_bg.x[i][j][k] + r.x[i][j][k] * r_0;
 
                 p_stat.x[i][j][k] = p_stat_bg.x[i][j][k] + p.x[i][j][k] * MPa_to_hPa;
             }  // end k

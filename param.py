@@ -118,6 +118,13 @@ def main():
 
             ('use_true_density', 'background density p/(R T) in kg/m3, impact pulse unchanged (false = original, 273x too small)', 'bool', True),
 
+# The solver carries density as a relative change r against a uniform reference
+# (r_c = 1 + r). The original output adds r*r_0 to the stratified background,
+# which goes negative aloft where the background is thin. With
+# use_relative_density_output the total is rho_bg*(1 + r). Output only.
+
+            ('use_relative_density_output', 'write total density as rho_bg*(1 + r) (false = original rho_bg + r*r_0); output only', 'bool', False),
+
 # The prescribed Hadley/Ferrel/polar cells are not a balanced steady state (a dry
 # unforced meridional overturning has nothing to hold it), so they collapse into a
 # single growing cell within ~100 steps. This relaxes the ZONAL MEAN of u/v back
