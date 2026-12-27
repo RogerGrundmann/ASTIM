@@ -158,6 +158,11 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
 //    if(!std::isfinite(r_c) || r_c < 0.1) r_c = 0.1;
 //    double a2 = 1.0;
     double a2 = m.t.x[i][j][k];
+    // Factor of the pressure part in d2udrdt .. d2wdphidt, the space derivatives
+    // of du/dt, dv/dt, dw/dt. They drive the density equation and the advective
+    // part (V * grad(dV/dt)) of the wind equations. The original sign is opposite
+    // to that of the momentum equations (-t/r_c * grad r); the switch corrects it.
+    const double a2_dr = m.use_correct_pressure_sign ? -a2 : a2;
 
 
 
@@ -351,18 +356,18 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
             + (m.w.x[i][j][k]/(rm2 * sinthe) - dwdr/rmsinthe) * dudphi
             + 2.0/rm * (m.v.x[i][j][k] * dvdr + m.w.x[i][j][k] * dwdr)
             - 1.0/rm2 * (m.v.x[i][j][k] * m.v.x[i][j][k] + m.w.x[i][j][k] * m.w.x[i][j][k])
-            - a2/r_c * (- d2rdr2 + 1.0/r_c * drdr * drdr);
+            - a2_dr/r_c * (- d2rdr2 + 1.0/r_c * drdr * drdr);
     d2udthedt = - m.u.x[i][j][k] * d2udrdthe - m.v.x[i][j][k] * d2udthe2/rm
             - m.w.x[i][j][k] * d2udthedphi/rmsinthe
             - dudthe * dudr - dvdthe * dudthe/rm - dwdthe * dudphi/rmsinthe
             + 2.0/rm * (m.v.x[i][j][k] * dvdthe + m.w.x[i][j][k] * dwdthe)
             + m.w.x[i][j][k] * costhe * dudphi/(rm * sinthe2)
-            - a2/r_c * (- d2rdrdthe + 1.0/r_c * drdr * drdthe);
+            - a2_dr/r_c * (- d2rdrdthe + 1.0/r_c * drdr * drdthe);
     d2udphidt = - m.u.x[i][j][k] * d2udrdphi - m.v.x[i][j][k] * d2udthedphi/rm
             - m.w.x[i][j][k] * d2udphi2/rmsinthe
             - dudphi * dudr - dvdphi * dudthe/rm - dwdphi * dudphi/rmsinthe
             + 2.0/rm * (m.v.x[i][j][k] * dvdphi + m.w.x[i][j][k] * dwdphi)
-            - a2/r_c * (- d2rdrdphi + 1.0/r_c * drdr * drdphi);
+            - a2_dr/r_c * (- d2rdrdphi + 1.0/r_c * drdr * drdphi);
 
     d2vdrdt = - m.u.x[i][j][k] * d2vdr2 - m.v.x[i][j][k] * d2vdrdthe/rm
             - m.w.x[i][j][k] * d2vdrdphi/rmsinthe
@@ -371,7 +376,7 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
             + (m.w.x[i][j][k]/rm - dwdr) * dvdphi/rmsinthe
             + (m.u.x[i][j][k]/rm - dudr) * m.v.x[i][j][k]/rm
             - (m.w.x[i][j][k]/rm - 2.0 * dwdr) * m.w.x[i][j][k]/rm * cotthe
-            - a2/(r_c * rm) * (- d2rdrdthe + 1.0/r_c * drdr * drdthe + drdthe/rm);
+            - a2_dr/(r_c * rm) * (- d2rdrdthe + 1.0/r_c * drdr * drdthe + drdthe/rm);
     d2vdthedt = - m.u.x[i][j][k] * d2vdrdthe - m.v.x[i][j][k] * d2vdthe2/rm
             - m.w.x[i][j][k] * d2vdthedphi/rmsinthe
             - dudthe * dvdr - (m.u.x[i][j][k] + dvdthe) * dvdthe/rm
@@ -379,14 +384,14 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
             - m.v.x[i][j][k]/rm * dudthe
             - m.w.x[i][j][k] * m.w.x[i][j][k]/(rm * sinthe2)
             + 2.0 * cotthe/rm * m.w.x[i][j][k] * dwdthe
-            - a2/(r_c * rm) * (- d2rdthe2 + 1.0/r_c * drdthe * drdthe);
+            - a2_dr/(r_c * rm) * (- d2rdthe2 + 1.0/r_c * drdthe * drdthe);
     d2vdphidt = - m.u.x[i][j][k] * d2vdrdphi - m.v.x[i][j][k] * d2vdthedphi/rm
             - m.w.x[i][j][k] * d2vdphi2/rmsinthe
             - dudphi * dvdr - dvdphi * dvdthe/rm
             - (m.u.x[i][j][k]/rm + dwdphi/rmsinthe) * dvdphi
             - m.v.x[i][j][k]/rm * dudphi
             + 2.0 * m.w.x[i][j][k]/rm * cotthe * dwdphi
-            - a2/(r_c * rm) * (- d2rdthedphi + 1.0/r_c * drdthe * drdphi);
+            - a2_dr/(r_c * rm) * (- d2rdthedphi + 1.0/r_c * drdthe * drdphi);
 
     d2wdrdt = - m.u.x[i][j][k] * d2wdr2 - m.v.x[i][j][k] * d2wdrdthe/rm
             - m.w.x[i][j][k] * d2wdrdphi/rmsinthe
@@ -394,7 +399,7 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
             + (m.v.x[i][j][k]/rm2 - dvdr/rm) * dwdthe
             + (m.w.x[i][j][k] - rm * dwdr) * dwdphi/(rm2 * sinthe)
             - (dudr + cotthe * dvdr + m.v.x[i][j][k]/rm * cotthe) * m.w.x[i][j][k]/rm
-            - a2/(r_c * rmsinthe) * (- d2rdrdphi + 1.0/r_c * drdr * drdphi + drdphi/rm);
+            - a2_dr/(r_c * rmsinthe) * (- d2rdrdphi + 1.0/r_c * drdr * drdphi + drdphi/rm);
     d2wdthedt = - m.u.x[i][j][k] * d2wdrdthe - m.v.x[i][j][k] * d2wdthe2/rm
             - m.w.x[i][j][k] * d2wdthedphi/rmsinthe
             - dudthe * dwdr - (m.u.x[i][j][k] + dvdthe
@@ -403,14 +408,14 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
             - m.w.x[i][j][k]/rm * dudthe
             - m.w.x[i][j][k] * cotthe/rm * dvdthe
             + m.v.x[i][j][k] * m.w.x[i][j][k]/(rm * sinthe2)
-            - a2/(r_c * rmsinthe) * (- d2rdthedphi
+            - a2_dr/(r_c * rmsinthe) * (- d2rdthedphi
             + 1.0/r_c * drdthe * drdphi + drdphi/tathe);
     d2wdphidt = - m.u.x[i][j][k] * d2wdrdphi - m.v.x[i][j][k] * d2wdthedphi/rm
             - m.w.x[i][j][k] * d2wdphi2/rmsinthe
             - dudphi * dwdr - dvdphi * dwdthe/rm
             - (m.u.x[i][j][k] + dwdphi/sinthe + m.v.x[i][j][k] * cotthe) * dwdphi/rm
             - m.w.x[i][j][k]/rm * (dudphi + cotthe * dvdphi)
-            - a2/(r_c * rmsinthe) * (- d2rdphi2 + 1.0/r_c * drdphi * drdphi);
+            - a2_dr/(r_c * rmsinthe) * (- d2rdphi2 + 1.0/r_c * drdphi * drdphi);
 
 
     d2cdrdt = - m.u.x[i][j][k] * d2cdr2 - m.v.x[i][j][k] * d2cdrdthe/rm

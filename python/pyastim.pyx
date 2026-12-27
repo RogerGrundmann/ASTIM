@@ -281,6 +281,15 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.use_basic_circulation = <bool> value
     
+    property use_correct_pressure_sign:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_correct_pressure_sign
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_correct_pressure_sign = <bool> value
+    
     property shapiro_radial_velocity:
         def __get__(Impact self):
             self._check_alive()

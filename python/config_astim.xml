@@ -22,6 +22,7 @@
         <kr>275</kr>  <!-- longitudinal center position of density disturbance (int) -->
         <use_impact>true</use_impact>  <!-- start with the impact pulse and its dust (false = background flow only) (bool) -->
         <use_basic_circulation>true</use_basic_circulation>  <!-- lay down a steady Hadley/Ferrel/polar cell velocity field as base flow (bool) -->
+        <use_correct_pressure_sign>false</use_correct_pressure_sign>  <!-- pressure part of the acceleration derivatives (density equation, wind advection) with the sign of the momentum equations (false = original, opposite sign) (bool) -->
         <shapiro_radial_velocity>1.0</shapiro_radial_velocity>  <!-- strength multiplier for the radial Shapiro pass on u/v/w (1.0 = original, 0.0 = off) (double) -->
         <use_balanced_state>true</use_balanced_state>  <!-- give the initial density field the meridional structure that balances the prescribed jet (bool) -->
         <use_coriolis>true</use_coriolis>  <!-- include the Coriolis force (traditional approximation) (bool) -->

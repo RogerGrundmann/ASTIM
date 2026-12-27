@@ -80,6 +80,14 @@ def main():
 # uses, so the initial state satisfies the model's own equations rather than an
 # externally imposed balance.
 
+# The space derivatives of du/dt, dv/dt, dw/dt drive the density equation and the
+# advective part of the wind equations. Their pressure part -t/r_c*grad(r) entered
+# with the opposite sign, so density gradients grew instead of spreading as sound.
+# The direct pressure force in the wind equations always had the right sign.
+# use_correct_pressure_sign = true uses the sign of the first-order equations.
+
+            ('use_correct_pressure_sign', 'pressure part of the acceleration derivatives (density equation, wind advection) with the sign of the momentum equations (false = original, opposite sign)', 'bool', False),
+
 # Shapiro wiggle-damping. ATOM_Precipitation (1e59daa) identified the RADIAL
 # Shapiro pass on u/v/w as the dominant jet-momentum sink - the jet's vertical
 # shear is exactly what a 1-2-1 filter in i attacks. This scales that pass only;
