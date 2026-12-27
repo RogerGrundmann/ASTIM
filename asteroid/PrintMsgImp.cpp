@@ -138,8 +138,9 @@ void cImpactModel::printMinMax(){
         str_min_rho = " min 3D rho ", str_unit_rho = " kg/m³";
     // p_0 in cImpactDefaults is stored in hPa but used as Pa in initTemperatureData,
     // so the underlying rho field is ~100× too small. Compensate at print time only.
+    // With use_true_density rho is in kg/m³ already.
     searchMinMax_3D(str_max_rho, str_min_rho,
-        str_unit_rho, rho, h, 100.0);
+        str_unit_rho, rho, h, use_true_density ? 1.0 : 100.0);
 
     string str_max_pressure = " max 3D p_imp ", 
         str_min_pressure = " min 3D p_imp ", str_unit_pressure = " MPa";

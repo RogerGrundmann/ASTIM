@@ -103,6 +103,16 @@ def main():
 
             ('use_isothermal_stratosphere', 'hold the start temperature constant above the tropopause (false = original profile, cooling up to the lid)', 'bool', False),
 
+# The original background density is p/(R T) divided once more by t_0 = 273.15,
+# i.e. 273x too small (0.0043 instead of 1.18 kg/m3 at the equator surface).
+# use_true_density = true gives p/(R T). The background enters only the size of
+# the impact pulse and the total density that is written out, and the pulse is
+# rescaled by 1/t_0, so the impact itself is unchanged. It also writes and
+# prints rho in kg/m3 (the original output multiplies by r_0 and by 100).
+# false reproduces the original bit for bit.
+
+            ('use_true_density', 'background density p/(R T) in kg/m3, impact pulse unchanged (false = original, 273x too small)', 'bool', False),
+
 # The prescribed Hadley/Ferrel/polar cells are not a balanced steady state (a dry
 # unforced meridional overturning has nothing to hold it), so they collapse into a
 # single growing cell within ~100 steps. This relaxes the ZONAL MEAN of u/v back

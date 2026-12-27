@@ -353,6 +353,15 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.use_isothermal_stratosphere = <bool> value
     
+    property use_true_density:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_true_density
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_true_density = <bool> value
+    
     property use_cell_relaxation:
         def __get__(Impact self):
             self._check_alive()

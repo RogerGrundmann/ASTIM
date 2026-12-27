@@ -143,12 +143,17 @@ inline void InitVariables::initDisturbance(){
 
     const double gamma_m1 = m.kappa - 1.0;
 
+    // eps_disturb was chosen on a background that is t_0 times too small. With
+    // the true density the pulse is scaled by 1/t_0, so that r, t and p of the
+    // impact stay the same; the heating below keeps the original ratio.
+    const double bg_scale = m.use_true_density ? 1.0 / m.t_0 : 1.0;
+
     #pragma omp parallel for
     for(int i = 0; i < m.im; i++){
         for(int j = 0; j < m.jm; j++){
             for(int k = 0; k < m.km; k++){
 
-                m.r.x[i][j][k] = m.rho.x[i][j][k] * eps_disturb
+                m.r.x[i][j][k] = m.rho.x[i][j][k] * bg_scale * eps_disturb
                     * exp(- alfa * (double)((i-ir) * (i-ir)
                     + (j-m.jr) * (j-m.jr) + (k-m.kr) * (k-m.kr))/s_0);
                 m.rn.x[i][j][k] = m.r.x[i][j][k];
@@ -158,7 +163,7 @@ inline void InitVariables::initDisturbance(){
                 // Outside the disturbance r≈0 → factor=1, leaving the standard
                 // atmosphere untouched. At the centre the factor heats the gas
                 // consistently with the compression.
-                const double rho_bg = m.rho.x[i][j][k];
+                const double rho_bg = m.rho.x[i][j][k] * bg_scale;
                 if(rho_bg > 0.0){
                     const double rel = m.r.x[i][j][k] / rho_bg;
                     m.t.x[i][j][k] *= pow(1.0 + rel, gamma_m1);
@@ -265,7 +270,9 @@ inline void InitVariables::initHydrostaticBackground(bool set_temperature){
                 if(set_temperature) m.t.x[i][j][k] = t_curr * inv_t0;   // non-dim
                 m.p_stat.x[i][j][k] = p_val;                            // [hPa]
                 m.rho.x[i][j][k]    = (p_val * inv_R_air) * 1e2
-                                      / std::max(1.0, t_curr / inv_t0); // [kg/m³]
+                                      / std::max(1.0, m.use_true_density
+                                                      ? t_curr          // [kg/m³]
+                                                      : t_curr / inv_t0); // original: t_0 times too small
             }
         }
     }

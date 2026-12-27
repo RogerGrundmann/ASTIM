@@ -293,7 +293,7 @@ void cImpactModel::paraview_vtk_radial(string &bathymetry_name,
     dump_radial("topography", h, 1.0, i_radial, Impact_vtk_radial_File);
     dump_radial("temperature", t, t_0, i_radial, Impact_vtk_radial_File, -273.15);  // °C
     dump_radial("p_stat", p_stat, 1.0, i_radial, Impact_vtk_radial_File);
-    dump_radial("rho", rho, r_0, i_radial, Impact_vtk_radial_File);
+    dump_radial("rho", rho, use_true_density ? 1.0 : r_0, i_radial, Impact_vtk_radial_File);
     dump_radial("p_imp", p, 1.0, i_radial, Impact_vtk_radial_File);
     dump_radial("r_imp", r, r_0, i_radial, Impact_vtk_radial_File);
     dump_radial("dust", c, c_0_land, i_radial, Impact_vtk_radial_File);
@@ -386,7 +386,7 @@ void cImpactModel::paraview_vtk_zonal(string &bathymetry_name,
     dump_zonal("topography", h, 1.0, k_zonal, Impact_vtk_zonal_File);
     dump_zonal("temperature", t, t_0, k_zonal, Impact_vtk_zonal_File, -273.15);  // °C
     dump_zonal("p_stat", p_stat, 1.0, k_zonal, Impact_vtk_zonal_File);
-    dump_zonal("rho", rho, r_0, k_zonal, Impact_vtk_zonal_File);
+    dump_zonal("rho", rho, use_true_density ? 1.0 : r_0, k_zonal, Impact_vtk_zonal_File);
     dump_zonal("p_imp", p, 1.0, k_zonal, Impact_vtk_zonal_File);
     dump_zonal("r_imp", r, r_0, k_zonal, Impact_vtk_zonal_File);
     dump_zonal("dust", c, c_0_land, k_zonal, Impact_vtk_zonal_File);
@@ -490,7 +490,7 @@ void cImpactModel::paraview_vtk_longal(string &bathymetry_name,
     dump_longal("topography", h, 1.0, j_longal, Impact_vtk_longal_File);
     dump_longal("temperature", t, t_0, j_longal, Impact_vtk_longal_File, -273.15);  // °C
     dump_longal("p_stat", p_stat, 1.0, j_longal, Impact_vtk_longal_File);
-    dump_longal("rho", rho, r_0, j_longal, Impact_vtk_longal_File);
+    dump_longal("rho", rho, use_true_density ? 1.0 : r_0, j_longal, Impact_vtk_longal_File);
     dump_longal("p_imp", p, 1.0, j_longal, Impact_vtk_longal_File);   // MPa, as in the other writers
     dump_longal("r_imp", r, r_0, j_longal, Impact_vtk_longal_File);
     dump_longal("dust", c, c_0_land, j_longal, Impact_vtk_longal_File);
