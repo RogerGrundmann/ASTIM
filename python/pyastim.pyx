@@ -380,6 +380,15 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.use_relative_density_output = <bool> value
     
+    property use_relative_pressure_output:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_relative_pressure_output
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_relative_pressure_output = <bool> value
+    
     property use_cell_relaxation:
         def __get__(Impact self):
             self._check_alive()

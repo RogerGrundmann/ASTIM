@@ -39,6 +39,7 @@ void cImpactModel::SetDefaultConfig() {
   use_isothermal_stratosphere = true;
   use_true_density = true;
   use_relative_density_output = false;
+  use_relative_pressure_output = false;
   use_cell_relaxation = true;
   cell_relax_tau = 5.0;
   nm = 200;

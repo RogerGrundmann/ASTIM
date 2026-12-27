@@ -43,6 +43,7 @@
     Config::FillBoolWithElement(elem_asteroid, "use_isothermal_stratosphere", use_isothermal_stratosphere);
     Config::FillBoolWithElement(elem_asteroid, "use_true_density", use_true_density);
     Config::FillBoolWithElement(elem_asteroid, "use_relative_density_output", use_relative_density_output);
+    Config::FillBoolWithElement(elem_asteroid, "use_relative_pressure_output", use_relative_pressure_output);
     Config::FillBoolWithElement(elem_asteroid, "use_cell_relaxation", use_cell_relaxation);
     Config::FillDoubleWithElement(elem_asteroid, "cell_relax_tau", cell_relax_tau);
     Config::FillIntWithElement(elem_asteroid, "nm", nm);

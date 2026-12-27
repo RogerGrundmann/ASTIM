@@ -125,6 +125,11 @@ def main():
 
             ('use_relative_density_output', 'write total density as rho_bg*(1 + r) (false = original rho_bg + r*r_0); output only', 'bool', False),
 
+# The same for the written total pressure: p = rho R T with rho = rho_bg*(1 + r)
+# instead of p_stat_bg + p. Independent of the density switch. Output only.
+
+            ('use_relative_pressure_output', 'write total pressure as R*T*rho_bg*(1 + r) (false = original p_stat_bg + p); output only', 'bool', False),
+
 # The prescribed Hadley/Ferrel/polar cells are not a balanced steady state (a dry
 # unforced meridional overturning has nothing to hold it), so they collapse into a
 # single growing cell within ~100 steps. This relaxes the ZONAL MEAN of u/v back

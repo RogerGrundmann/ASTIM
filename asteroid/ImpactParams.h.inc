@@ -38,6 +38,7 @@ double tropopause_equator;
 bool use_isothermal_stratosphere;
 bool use_true_density;
 bool use_relative_density_output;
+bool use_relative_pressure_output;
 bool use_cell_relaxation;
 double cell_relax_tau;
 int nm;

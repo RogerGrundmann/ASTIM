@@ -664,6 +664,7 @@ void cImpactModel::MachNumber(){
     // 1 MPa = 1e6 Pa = 1e4 hPa.  p (MPa) → p (hPa) via *1e4 so it can be
     // added to p_stat_bg, which is stored in hPa.
     constexpr double MPa_to_hPa = 1.0e4;
+    const double to_kgm3 = use_true_density ? 1.0 : t_0;
 
     #pragma omp parallel for
     for(int i = 0; i < im; i++){
@@ -693,7 +694,12 @@ void cImpactModel::MachNumber(){
                                   ? rho_bg.x[i][j][k] * (1.0 + r.x[i][j][k])
                                   : rho_bg.x[i][j][k] + r.x[i][j][k] * r_0;
 
-                p_stat.x[i][j][k] = p_stat_bg.x[i][j][k] + p.x[i][j][k] * MPa_to_hPa;
+                // Ideal gas on the same total density; to_kgm3 undoes the extra
+                // 1/t_0 of the original background density.
+                p_stat.x[i][j][k] = use_relative_pressure_output
+                                  ? rho_bg.x[i][j][k] * to_kgm3 * (1.0 + r.x[i][j][k])
+                                    * R_air * t.x[i][j][k] * t_0 * 1.0e-2   // Pa -> hPa
+                                  : p_stat_bg.x[i][j][k] + p.x[i][j][k] * MPa_to_hPa;
             }  // end k
         }  // end j
     }  // end i
