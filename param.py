@@ -123,12 +123,12 @@ def main():
 # which goes negative aloft where the background is thin. With
 # use_relative_density_output the total is rho_bg*(1 + r). Output only.
 
-            ('use_relative_density_output', 'write total density as rho_bg*(1 + r) (false = original rho_bg + r*r_0); output only', 'bool', False),
+            ('use_relative_density_output', 'write total density as rho_bg*(1 + r) (false = original rho_bg + r*r_0); output only', 'bool', True),
 
 # The same for the written total pressure: p = rho R T with rho = rho_bg*(1 + r)
 # instead of p_stat_bg + p. Independent of the density switch. Output only.
 
-            ('use_relative_pressure_output', 'write total pressure as R*T*rho_bg*(1 + r) (false = original p_stat_bg + p); output only', 'bool', False),
+            ('use_relative_pressure_output', 'write total pressure as R*T*rho_bg*(1 + r) (false = original p_stat_bg + p); output only', 'bool', True),
 
 # The prescribed Hadley/Ferrel/polar cells are not a balanced steady state (a dry
 # unforced meridional overturning has nothing to hold it), so they collapse into a
