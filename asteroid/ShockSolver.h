@@ -19,7 +19,8 @@
  * the true density this holding force is gravity: it acts on the air present, the
  * pressure of the surroundings on its volume, and the difference is the buoyancy.
  *
- * Ground, rock and poles are closed, the lid is open. The ground level i = 0 is the
+ * Ground, rock and poles are closed, the lid is open: above it lies
+ * calm air in its start state, without dust. The ground level i = 0 is the
  * mirror plane: a full cell whose lower half mirrors the upper one.
  */
 #include <algorithm>
@@ -173,6 +174,7 @@ class ShockSolver {
                     i = mirror ? -i : std::min(im - 1, i);
                     const size_t a = id(i, j, k);  q[c] = P[a]; q0[c] = ref[a]; so[c] = rock[a];  s[c] = Q[a]/C[a][0];
                     if(mirror) q[c][1] = -q[c][1];
+                    if(c - 2 > im - 1){ q[c] = ref[a]; s[c] = 0.0; }    // above the lid: the start state
                 }
                 line(im, 1, q, q0, so, lo, hi, F);
                 dustLine(im, s, so, F, G);

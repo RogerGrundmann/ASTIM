@@ -7,14 +7,14 @@ kap=1.4; L=20000.; zg=np.arange(0,L+1,500.); c=a0**2/kap; g=9.8066*c/(287.1*273.
 def background(T0,z):
     zz=np.linspace(0,L,4001); T=np.interp(zz,zg,T0); f=g/(c*T); lp=-np.concatenate([[0],np.cumsum((f[1:]+f[:-1])/2*np.diff(zz))]); T=np.interp(z,zg,T0)
     p=c*np.exp(np.interp(z,zz,lp)); return p/(c*T),p,T
-def column(times,T0,amp,kind,dz=50.):
-    """True density, gravity, closed ground, open lid; kind 'shock' (compressed), 'warm' (normal pressure) or 'hot' (normal density)."""
+def column(times,T0,amp,kind,dz=50.,top='copy'):
+    """True density, gravity, closed ground, open lid; kind 'shock' (compressed), 'warm' (normal pressure) or 'hot' (normal density); top 'copy' (of the air below) or 'calm' (normal air)."""
     z=np.arange(dz/2,L,dz); rb,pb,T=background(T0,z); x=amp*np.exp(-np.log(2)/9*((z-2000)/500)**2/.5)
     rho,p={'shock':(rb*(1+x)**2.5,pb*(1+x)**3.5),'warm':(rb/(1+x),pb*1.),'hot':(rb*1.,pb*(1+x))}[kind]
     U=np.stack([rho,0*rho,p/(kap-1)]); t=0; out={}
     prim=lambda U:np.stack([U[0],U[1]/U[0],(kap-1)*(U[2]-.5*U[1]**2/U[0])])
     def rhs(U,b=None):
-        V=prim(U); q=np.stack([V[0]/rb,V[1],V[2]/pb]); G=np.concatenate([q[:,1::-1],q,q[:,-1:],q[:,-1:]],1); G[1,:2]*=-1
+        V=prim(U); q=np.stack([V[0]/rb,V[1],V[2]/pb]); g=q[:,-1:] if top=='copy' else np.array([[1.],[0.],[1.]]); G=np.concatenate([q[:,1::-1],q,g,g],1); G[1,:2]*=-1
         a=np.diff(G,axis=1); s=np.where(a[:,1:]*a[:,:-1]>0,np.sign(a[:,1:])*np.minimum(np.minimum(2*abs(a[:,1:]),2*abs(a[:,:-1])),abs(a[:,1:]+a[:,:-1])/2),0)
         m=G[:,1:-1]; l,r=(m+s/2)[:,:-1].copy(),(m-s/2)[:,1:].copy(); rf,pf,_=background(T0,np.arange(0,L+1,dz))
         for y in(l,r): y[0]*=rf; y[2]*=pf
