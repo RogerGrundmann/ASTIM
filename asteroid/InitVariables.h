@@ -437,7 +437,7 @@ inline void InitVariables::initVerticalBalance(){
         return (f[i*jm + b] - f[i*jm + a]) / ((b - a) * m.dthe);
     };
     if(m.use_balanced_boundary) m.r_bal = rb;
-    if(m.use_thermal_pressure){ m.r_ref = rb; m.t_ref = tb; }
+    if(m.use_thermal_pressure || m.use_shock_solver){ m.r_ref = rb; m.t_ref = tb; }
     m.u_bal.assign(im*jm, 0.0);
     m.u_bal_dr = m.u_bal_dthe = m.u_bal;
     double max_f = 0.0;

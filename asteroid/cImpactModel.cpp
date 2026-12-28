@@ -4,11 +4,13 @@ d2p/dt2 = c2/r2 * d/dr(r2 dp/dr) + c2/(r2*sin(theta)) * d/dtheta(sin(theta) dp/d
 
 #include "cImpactModel.h"
 #include "SolutionProcedureImp.h"
+#include "ShockSolver.h"
 #include "InitVariables.h"
 #include "BC_Imp.h"
 #include "VelocityInitializer.h"
 
 #include <cmath>
+#include <memory>
 #include <algorithm>
 
 using namespace std;
@@ -240,59 +242,72 @@ void cImpactModel::Run(){
 
 //    goto Printout;
 
+    std::unique_ptr<ShockSolver> shock;
+    if(use_shock_solver){
+        if(r_ref.empty() || nm_last != 0){
+            std::cerr << "ERROR: use_shock_solver needs use_vertical_balance, use_basic_circulation, "
+                         "use_balanced_state and nm_last = 0" << std::endl;
+            std::abort();
+        }
+        shock.reset(new ShockSolver(*this));
+    }
+
     while(n <= n_target){
 
         auto begin = std::chrono::high_resolution_clock::now();
 
-        SolutionProcedureImp(*this).run();                              // solving 2. order differential equations by the 4.step Runge-Kutta solver
+        if(shock) shock->step();
+        else {
+            SolutionProcedureImp(*this).run();                              // solving 2. order differential equations by the 4.step Runge-Kutta solver
 
-        // Sanitise + clamp BEFORE bc / damping: Inf or NaN that escaped the RK
-        // step gets smeared into neighbours by Shapiro damping and by the bc
-        // extrapolation otherwise, which makes the failure spread instead of
-        // staying confined. Cleaning first keeps the rest of the step honest.
-        ValueLimitationImp();
+            // Sanitise + clamp BEFORE bc / damping: Inf or NaN that escaped the RK
+            // step gets smeared into neighbours by Shapiro damping and by the bc
+            // extrapolation otherwise, which makes the failure spread instead of
+            // staying confined. Cleaning first keeps the rest of the step honest.
+            ValueLimitationImp();
 
-        BC_Imp(*this).bcRadius();
-        BC_Imp(*this).bcTheta();
-        BC_Imp(*this).bcPhi();
+            BC_Imp(*this).bcRadius();
+            BC_Imp(*this).bcTheta();
+            BC_Imp(*this).bcPhi();
 
-        BC_Imp(*this).bcMountReflection();
-        BC_Imp(*this).bcMountCorners();
-        BC_Imp(*this).bcMountInterior();
+            BC_Imp(*this).bcMountReflection();
+            BC_Imp(*this).bcMountCorners();
+            BC_Imp(*this).bcMountInterior();
 
-        // Periodic Shapiro wiggle-damping: suppresses 2-Δx oscillations that
-        // accumulate near the CFL ceiling without changing physical wave speed.
-        // Tune damp_interval down (more aggressive) if running near dt = CFL_max.
-        // damp_interval = 15 at dt = 0.001 caused explosions.
-        const bool smooth_now = (damp_interval > 0) && (n % damp_interval == 0);
-        if(smooth_now){
-            damp_deviation(t, t_ref);
-            damp_deviation(r, r_ref);
-            damp_wiggles(c,  nullptr, true, true, true);
-            damp_velocity(u);
-            damp_velocity(v);
-            damp_velocity(w);
-            // Damp the z* time-derivative shadows too. The forcings ft/fr
-            // depend on dudt/dvdt/dwdt = zu/zv/zw, so undamped z* wiggles
-            // turn into a feedback loop that drives zr / zt extreme under
-            // asymmetric advection. Damping them at the same cadence as the
-            // primary fields breaks the loop.
-            damp_wiggles(zt, nullptr, true, true, true);
-            damp_wiggles(zr, nullptr, true, true, true);
-            damp_wiggles(zc, nullptr, true, true, true);
-            damp_velocity(zu);
-            damp_velocity(zv);
-            damp_velocity(zw);
+            // Periodic Shapiro wiggle-damping: suppresses 2-Δx oscillations that
+            // accumulate near the CFL ceiling without changing physical wave speed.
+            // Tune damp_interval down (more aggressive) if running near dt = CFL_max.
+            // damp_interval = 15 at dt = 0.001 caused explosions.
+            const bool smooth_now = (damp_interval > 0) && (n % damp_interval == 0);
+            if(smooth_now){
+                damp_deviation(t, t_ref);
+                damp_deviation(r, r_ref);
+                damp_wiggles(c,  nullptr, true, true, true);
+                damp_velocity(u);
+                damp_velocity(v);
+                damp_velocity(w);
+                // Damp the z* time-derivative shadows too. The forcings ft/fr
+                // depend on dudt/dvdt/dwdt = zu/zv/zw, so undamped z* wiggles
+                // turn into a feedback loop that drives zr / zt extreme under
+                // asymmetric advection. Damping them at the same cadence as the
+                // primary fields breaks the loop.
+                damp_wiggles(zt, nullptr, true, true, true);
+                damp_wiggles(zr, nullptr, true, true, true);
+                damp_wiggles(zc, nullptr, true, true, true);
+                damp_velocity(zu);
+                damp_velocity(zv);
+                damp_velocity(zw);
+            }
+
+            const bool reset_now = continuity_interval > 0 ? n % continuity_interval == 0 : smooth_now;
+            if(use_continuity_rate && reset_now) resetDensityRate();
+            if(use_momentum_rate && reset_now) resetWindRates();
+
+            // Hold the prescribed Hadley/Ferrel/polar cells against their natural
+            // collapse by relaxing the zonal-mean meridional flow toward them. Runs
+            // every step; touches only the mean, so the impact response is preserved.
+            relaxCellsToReference();
         }
-
-        const bool reset_now = continuity_interval > 0 ? n % continuity_interval == 0 : smooth_now;
-        if(use_continuity_rate && reset_now) resetDensityRate();
-        if(use_momentum_rate && reset_now) resetWindRates();
-
-        // Hold the prescribed Hadley/Ferrel/polar cells against their natural
-        // collapse by relaxing the zonal-mean meridional flow toward them. Runs
-        // every step; touches only the mean, so the impact response is preserved.
-        relaxCellsToReference();
 
         MachNumber();
         Residuum();

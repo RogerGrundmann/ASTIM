@@ -143,6 +143,15 @@ def main():
 
             ('use_expansion_cooling', 'air cools when it expands and warms when compressed (false = original, temperature only carried by the wind)', 'bool', False),
 
+# Second solver for strong waves (ShockSolver.h): finite volumes that conserve mass,
+# momentum and energy. It contains the pressure force, the cooling by expansion and the
+# Coriolis force, and holds the balanced start state exactly, so the switches of the
+# wave solver, the smoothing and the cell relaxation have no effect with it. It needs
+# use_vertical_balance, use_basic_circulation, use_balanced_state and nm_last = 0. Not
+# yet included: buoyancy and the movement of the dust.
+
+            ('use_shock_solver', 'solve with finite volumes that conserve mass, momentum and energy, for strong waves (false = original wave solver)', 'bool', False),
+
 # Two gaps left in the density equation after that (ASTIM-RGAP). The Coriolis
 # force acts in the wind equations but was left out of the same space derivatives,
 # so the density equation does not see its divergence. And the start value of dr/dt

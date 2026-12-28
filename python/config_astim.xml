@@ -33,6 +33,7 @@
         <use_thermal_pressure>false</use_thermal_pressure>  <!-- pressure force of the ideal gas, with the temperature gradient, for the deviation from the balanced start state (false = original, density gradient only) (bool) -->
         <rate_limit>1.0</rate_limit>  <!-- bound of the limiter for the stored rates zt, zr, zu, zv, zw, zc (non-dim) (double) -->
         <use_expansion_cooling>false</use_expansion_cooling>  <!-- air cools when it expands and warms when compressed (false = original, temperature only carried by the wind) (bool) -->
+        <use_shock_solver>false</use_shock_solver>  <!-- solve with finite volumes that conserve mass, momentum and energy, for strong waves (false = original wave solver) (bool) -->
         <use_coriolis_derivatives>false</use_coriolis_derivatives>  <!-- include the Coriolis force in the acceleration derivatives (density equation, wind advection); needs use_coriolis (false = original, left out) (bool) -->
         <use_full_density_rate>false</use_full_density_rate>  <!-- start value of the density rate with the divergence times 1 + r (false = original, times r) (bool) -->
         <use_vertical_balance>false</use_vertical_balance>  <!-- hold the vertical pressure force of the balanced start density by a constant opposite force (false = original, not held) (bool) -->

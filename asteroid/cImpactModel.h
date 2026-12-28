@@ -37,6 +37,7 @@ class cImpactModel{
     friend class SolutionProcedureImp;
     friend class InitVariables;
     friend class BC_Imp;
+    friend class ShockSolver;
     friend class VelocityInitializer;
 
 public:

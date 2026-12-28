@@ -40,6 +40,7 @@ cdef extern from "cImpactModel.h":
         bool use_thermal_pressure
         double rate_limit
         bool use_expansion_cooling
+        bool use_shock_solver
         bool use_coriolis_derivatives
         bool use_full_density_rate
         bool use_vertical_balance
