@@ -9,7 +9,10 @@
  *
  * Density is 1 + r, relative to the background as in the wave solver, pressure is
  * (1 + r)*t/kappa in units of rho*a_0^2. With use_buoyancy both carry the background
- * density of their height (weight), so the mass is the true one. Dust is not moved yet.
+ * density of their height (weight), so the mass is the true one.
+ *
+ * Dust (c, mass per volume) travels with the air mass that crosses each face, so its
+ * total is conserved. It has no weight, does not settle and does not slow the air.
  *
  * The balanced start state without pulse (r_ref, t_ref and the start wind) is held
  * exactly: the change the scheme would give it is computed once and subtracted. With
@@ -33,6 +36,7 @@ class ShockSolver {
     const int im, jm, nk;                                               // nk = km-1: the last longitude repeats the first
     const double gam, g1;
     std::vector<V5> P, U, U1, R, ref, hold;
+    std::vector<double> D, D1, RD;                                      // dust and its rate
     std::vector<char> rock;
     std::vector<double> sin_f, sin_c, cot_c, cor;                       // sin at the faces j-1/2, cell means
     std::vector<double> weight;                                         // background density [i*jm + j], 1 at the first ground cell
@@ -105,13 +109,26 @@ class ShockSolver {
         }
     }
 
-    void rates(const std::vector<V5>& C){                               // R = dC/dt
+    // Dust fluxes along the same line: the air flux F times the dust per air mass s of
+    // the cell it comes from.
+    void dustLine(int n, const std::vector<double>& s, const std::vector<char>& solid,
+                  const std::vector<V5>& F, std::vector<double>& G) const {
+        auto slope = [&](int c){
+            return 0.5*limited(solid[c-1] ? 0.0 : s[c] - s[c-1], solid[c+1] ? 0.0 : s[c+1] - s[c]);
+        };
+        for(int c = 1; c < n + 2; c++)
+            G[c] = (solid[c] || solid[c+1]) ? 0.0
+                 : F[c][0] >= 0.0 ? F[c][0]*(s[c] + slope(c)) : F[c][0]*(s[c+1] - slope(c+1));
+    }
+
+    void rates(const std::vector<V5>& C, const std::vector<double>& Q){ // R = dC/dt, RD = dQ/dt
         const double dr = m.dr, dphi = m.dphi;
         #pragma omp parallel
         {
             const int nmax = std::max(im, std::max(jm, nk)) + 4;
             std::vector<V5> q(nmax), q0(nmax), lo(nmax), hi(nmax), F(nmax);
             std::vector<char> so(nmax);
+            std::vector<double> s(nmax), G(nmax);
             #pragma omp for schedule(static)
             for(size_t a = 0; a < C.size(); a++) P[a] = prim(C[a]);
 
@@ -119,12 +136,15 @@ class ShockSolver {
             for(int i = 0; i < im; i++) for(int j = 0; j < jm; j++){
                 const double rm = m.rad.z[i], h = 1.0/(rm*sin_c[j]*dphi);
                 for(int c = 0; c < nk + 4; c++){
-                    const size_t a = id(i, j, (c - 2 + nk) % nk);  q[c] = P[a]; q0[c] = ref[a]; so[c] = rock[a];
+                    const size_t a = id(i, j, (c - 2 + nk) % nk);  q[c] = P[a]; q0[c] = ref[a]; so[c] = rock[a];  s[c] = Q[a]/C[a][0];
                 }
                 line(nk, 3, q, q0, so, lo, hi, F);
+                dustLine(nk, s, so, F, G);
                 for(int k = 0; k < nk; k++){
                     const size_t a = id(i, j, k);
+                    RD[a] = 0.0;
                     if(rock[a]){ R[a] = V5{0, 0, 0, 0, 0}; continue; }
+                    RD[a] = - h*(G[k+2] - G[k+1]);
                     const V5& x = P[a];  const double d = x[0];
                     for(int b = 0; b < 5; b++) R[a][b] = - h*(F[k+2][b] - F[k+1][b]);
                     R[a][1] += d*(x[2]*x[2] + x[3]*x[3])/rm;
@@ -135,13 +155,15 @@ class ShockSolver {
             #pragma omp for collapse(2) schedule(static)                // along theta
             for(int i = 0; i < im; i++) for(int k = 0; k < nk; k++){
                 for(int c = 0; c < jm + 4; c++){
-                    const size_t a = id(i, std::min(jm - 1, std::max(0, c - 2)), k);  q[c] = P[a]; q0[c] = ref[a]; so[c] = rock[a];
+                    const size_t a = id(i, std::min(jm - 1, std::max(0, c - 2)), k);  q[c] = P[a]; q0[c] = ref[a]; so[c] = rock[a];  s[c] = Q[a]/C[a][0];
                 }
                 line(jm, 2, q, q0, so, lo, hi, F);
+                dustLine(jm, s, so, F, G);
                 for(int j = 0; j < jm; j++){
                     const size_t a = id(i, j, k);
                     if(rock[a]) continue;
                     add(R[a], F[j+1], F[j+2], sin_f[j], sin_f[j+1], 1.0/(m.rad.z[i]*sin_c[j]*m.dthe), 2, P[a][4]);
+                    RD[a] -= (sin_f[j+1]*G[j+2] - sin_f[j]*G[j+1])/(m.rad.z[i]*sin_c[j]*m.dthe);
                 }
             }
             #pragma omp for collapse(2) schedule(static)                // along r
@@ -149,15 +171,17 @@ class ShockSolver {
                 for(int c = 0; c < im + 4; c++){
                     int i = c - 2;  const bool mirror = i < 0;
                     i = mirror ? -i : std::min(im - 1, i);
-                    const size_t a = id(i, j, k);  q[c] = P[a]; q0[c] = ref[a]; so[c] = rock[a];
+                    const size_t a = id(i, j, k);  q[c] = P[a]; q0[c] = ref[a]; so[c] = rock[a];  s[c] = Q[a]/C[a][0];
                     if(mirror) q[c][1] = -q[c][1];
                 }
                 line(im, 1, q, q0, so, lo, hi, F);
+                dustLine(im, s, so, F, G);
                 for(int i = 0; i < im; i++){
                     const size_t a = id(i, j, k);
                     if(rock[a]) continue;
                     const double rm = m.rad.z[i], x = i == 0 ? 0.0 : 0.5*dr/rm;     // the mirrored ground cell has equal faces
                     add(R[a], F[i+1], F[i+2], (1.0 - x)*(1.0 - x), (1.0 + x)*(1.0 + x), 1.0/(dr*(1.0 + x*x/3.0)), 1, P[a][4]);
+                    RD[a] -= ((1.0 + x)*(1.0 + x)*G[i+2] - (1.0 - x)*(1.0 - x)*G[i+1])/(dr*(1.0 + x*x/3.0));
                     if(i == 0) R[a][1] = 0.0;
                 }
             }
@@ -204,18 +228,18 @@ class ShockSolver {
     }
 
     // Pole rows: one air mass, no wind across it.
-    void poles(std::vector<V5>& C) const {
+    void poles(std::vector<V5>& C){
         for(int i = 0; i < im; i++) for(int j : {0, jm - 1}){
-            double d = 0.0, p = 0.0;  int n = 0;
+            double d = 0.0, p = 0.0, q = 0.0;  int n = 0;
             for(int k = 0; k < nk; k++){
                 const size_t a = id(i, j, k);
                 if(rock[a]) continue;
-                const V5 x = prim(C[a]);  d += x[0] - ref[a][0];  p += x[4] - ref[a][4];  n++;
+                const V5 x = prim(C[a]);  d += x[0] - ref[a][0];  p += x[4] - ref[a][4];  q += D[a];  n++;
             }
             for(int k = 0; k < nk; k++){
                 const size_t a = id(i, j, k);
                 if(rock[a]) continue;
-                V5 x = ref[a];  x[0] += d/n;  x[4] += p/n;  C[a] = cons(x);
+                V5 x = ref[a];  x[0] += d/n;  x[4] += p/n;  C[a] = cons(x);  D[a] = q/n;
             }
         }
     }
@@ -226,6 +250,7 @@ public:
         gam(model.kappa), g1(model.kappa - 1.0) {
         const size_t n = (size_t)im*jm*nk;
         P.resize(n); U.resize(n); U1.resize(n); R.resize(n); ref.resize(n); hold.assign(n, V5{0, 0, 0, 0, 0}); rock.resize(n);
+        D.assign(n, 0.0); D1.assign(n, 0.0); RD.assign(n, 0.0);
         sin_f.resize(jm + 1); sin_c.resize(jm); cot_c.resize(jm); cor.resize(jm);
         for(int j = 0; j <= jm; j++) sin_f[j] = (j == 0 || j == jm) ? 0.0 : std::sin(m.the.z[j] - 0.5*m.dthe);
         for(int j = 0; j < jm; j++){
@@ -246,8 +271,9 @@ public:
             V5 x = ref[a];
             if(!rock[a]){ x[0] = b*(1.0 + m.r.x[i][j][k]);  x[4] = x[0]*m.t.x[i][j][k]/gam; }
             U[a] = cons(x);  U1[a] = cons(ref[a]);
+            if(!rock[a]) D[a] = m.c.x[i][j][k];
         }
-        rates(U1);
+        rates(U1, D1);
         for(size_t a = 0; a < n; a++){
             if(rock[a]) continue;
             const V5& x = ref[a];  V5& c = hold[a];
@@ -271,13 +297,19 @@ public:
                                       + (std::fabs(x[3]) + c)/(rm*sin_c[j]*m.dphi));
             }
             const double h = std::min(left, 0.4/rate);
-            rates(U);  holdStart();
+            rates(U, D);  holdStart();
             #pragma omp parallel for schedule(static)
-            for(size_t a = 0; a < U.size(); a++) for(int b = 0; b < 5; b++) U1[a][b] = U[a][b] + h*R[a][b];
+            for(size_t a = 0; a < U.size(); a++){
+                for(int b = 0; b < 5; b++) U1[a][b] = U[a][b] + h*R[a][b];
+                D1[a] = D[a] + h*RD[a];
+            }
             repair(U1);
-            rates(U1);  holdStart();
+            rates(U1, D1);  holdStart();
             #pragma omp parallel for schedule(static)
-            for(size_t a = 0; a < U.size(); a++) for(int b = 0; b < 5; b++) U[a][b] = 0.5*(U[a][b] + U1[a][b] + h*R[a][b]);
+            for(size_t a = 0; a < U.size(); a++){
+                for(int b = 0; b < 5; b++) U[a][b] = 0.5*(U[a][b] + U1[a][b] + h*R[a][b]);
+                D[a] = 0.5*(D[a] + D1[a] + h*RD[a]);
+            }
             repair(U);
             poles(U);
             left -= h;  parts++;
@@ -298,6 +330,8 @@ private:
             Array* f[5]  = {&m.r, &m.u, &m.v, &m.w, &m.t};
             Array* fn[5] = {&m.rn, &m.un, &m.vn, &m.wn, &m.tn};
             Array* z[5]  = {&m.zr, &m.zu, &m.zv, &m.zw, &m.zt};
+            m.zc.x[i][j][k] = dt > 0.0 ? (D[a] - m.c.x[i][j][k])/dt : 0.0;
+            m.c.x[i][j][k]  = m.cn.x[i][j][k] = D[a];
             for(int b = 0; b < 5; b++){
                 z[b]->x[i][j][k]  = dt > 0.0 ? (now[b] - f[b]->x[i][j][k])/dt : 0.0;
                 f[b]->x[i][j][k]  = now[b];

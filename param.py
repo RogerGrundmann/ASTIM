@@ -147,8 +147,8 @@ def main():
 # momentum and energy. It contains the pressure force, the cooling by expansion and the
 # Coriolis force, and holds the balanced start state exactly, so the switches of the
 # wave solver, the smoothing and the cell relaxation have no effect with it. It needs
-# use_vertical_balance, use_basic_circulation, use_balanced_state and nm_last = 0. Not
-# yet included: the movement of the dust.
+# use_vertical_balance, use_basic_circulation, use_balanced_state and nm_last = 0. Dust
+# moves with the air and its total is conserved; it has no weight and does not settle.
 
             ('use_shock_solver', 'solve with finite volumes that conserve mass, momentum and energy, for strong waves (false = original wave solver)', 'bool', False),
 
