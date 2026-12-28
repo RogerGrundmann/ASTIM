@@ -51,11 +51,12 @@ def main():
 
 # Pulse for tests (ASTIM-HEAT): pulse_type 0 = original, density and temperature raised
 # together as in a sound wave, pulse_strength 1000 = peak density over background.
-# 1 = warm air at normal density, 2 = warm air at normal pressure: pulse_strength is
+# 1 = warm air at normal density, 2 = warm air at normal pressure, 3 = compressed air as
+# in a sound wave: pulse_strength is
 # then the peak temperature excess as a share of the temperature, e.g. 0.02.
 
-            ('pulse_strength', 'peak of the start pulse (type 0: density over background, 1 and 2: relative temperature excess)', 'double', 1000.0),
-            ('pulse_type', 'start pulse: 0 = original compression, 1 = warm air at normal density, 2 = warm air at normal pressure', 'int', 0),
+            ('pulse_strength', 'peak of the start pulse (type 0: density over background, 1 to 3: relative temperature excess)', 'double', 1000.0),
+            ('pulse_type', 'start pulse: 0 = original compression, 1 = warm air at normal density, 2 = warm air at normal pressure, 3 = compressed air as in a sound wave', 'int', 0),
 
 # Steady atmospheric circulation as a base velocity field. When true, the
 # Hadley/Ferrel/polar cell profile from VelocityInitializer is laid down before
@@ -127,6 +128,14 @@ def main():
 
             ('use_thermal_pressure', 'pressure force of the ideal gas, with the temperature gradient, for the deviation from the balanced start state (false = original, density gradient only)', 'bool', False),
             ('rate_limit', 'bound of the limiter for the stored rates zt, zr, zu, zv, zw, zc (non-dim)', 'double', 1.0),
+
+# use_expansion_cooling = true adds -(kappa-1)*t*div(V) to the temperature equation:
+# air cools when it expands and warms when compressed. Meant for use_thermal_pressure
+# = true (the original force already contains the warming of a sound wave); the two
+# together give the normal speed of sound. With use_continuity_rate the stored
+# temperature rate is reset along with the density rate.
+
+            ('use_expansion_cooling', 'air cools when it expands and warms when compressed (false = original, temperature only carried by the wind)', 'bool', False),
 
 # Two gaps left in the density equation after that (ASTIM-RGAP). The Coriolis
 # force acts in the wind equations but was left out of the same space derivatives,

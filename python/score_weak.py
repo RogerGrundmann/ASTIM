@@ -3,7 +3,7 @@ import numpy as np
 import score_imp as I,score_dt as S
 np.set_printoptions(linewidth=170,suppress=True)
 J,K=75,275; a0=330.; L=20000.; kap=1.4; C=2*7.29e-5*L/a0; rms=lambda a:float(np.sqrt((np.asarray(a)**2).mean()))
-def ref(times,T0,rb,new=True,dz=50.):
+def ref(times,T0,rb,new=True,dz=50.,cool=False):
     # linear sound equations in one column, staggered grid, closed ground; T0, rb on the 500 m grid
     z=np.arange(0,L+1,500.); zc=np.arange(dz/2,L,dz); ze=np.arange(0,L+1,dz); f=lambda x,y:np.interp(x,z,y)
     T,B=f(zc,T0),1+f(zc,rb); Te,Be=f(ze,T0),1+f(ze,rb); dT=np.gradient(T0,500.); dTc=f(zc,dT)
@@ -12,7 +12,7 @@ def ref(times,T0,rb,new=True,dz=50.):
         g=np.zeros_like(ze); g[1:-1]=-a0**2*((Te/Be)[1:-1]*np.diff(r)/dz+np.diff(t)/dz)/kap if new else -a0**2*(Te/Be)[1:-1]*np.diff(r)/dz; return g
     u=F()*11*.001*L/a0; h=.05; n=0; u=u+F()*h/2          # start wind: 11 steps of 0.001
     for n in range(1,int(round(max(times)/h))+2):
-        r=r-h*B*np.diff(u)/dz; t=t-h*(u[1:]+u[:-1])/2*dTc
+        r=r-h*B*np.diff(u)/dz; t=t-h*(u[1:]+u[:-1])/2*dTc-(h*(kap-1)*T*np.diff(u)/dz if cool else 0)
         for x in times:
             if abs(n*h-x)<=h/2 and x not in out: out[x]=(np.interp(z,ze,u+F()*h/2),np.interp(z,zc,r),np.interp(z,zc,t))
         u=u+F()*h

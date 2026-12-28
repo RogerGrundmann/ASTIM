@@ -325,6 +325,26 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
             - dudphi * dtdr - dvdphi/rm * dtdthe
             - dwdphi/rmsinthe * dtdphi;
 
+    // use_expansion_cooling: dt/dt has the extra term -S, S = (kappa-1)*t*div(V).
+    // Its space derivatives go in here, dS/dt into ft below.
+    const double gm1 = m.kappa - 1.0;
+    double div = 0.0;
+    if(m.use_expansion_cooling){
+        const double uu = m.u.x[i][j][k], vv = m.v.x[i][j][k];
+        div = dudr + (2.0*uu + vv*cotthe + dvdthe)/rm + dwdphi/rmsinthe;
+        const double div_r = d2udr2 + d2vdrdthe/rm + d2wdrdphi/rmsinthe
+            + (2.0*dudr + dvdr*cotthe)/rm
+            - (2.0*uu + vv*cotthe + dvdthe + dwdphi/sinthe)/rm2;
+        const double div_the = d2udrdthe + d2vdthe2/rm + d2wdthedphi/rmsinthe
+            + (2.0*dudthe + dvdthe*cotthe - vv/sinthe2)/rm
+            - dwdphi*costhe/(rm*sinthe2);
+        const double div_phi = d2udrdphi + d2vdthedphi/rm + d2wdphi2/rmsinthe
+            + (2.0*dudphi + dvdphi*cotthe)/rm;
+        d2tdrdt   -= gm1*(dtdr  *div + a2*div_r);
+        d2tdthedt -= gm1*(dtdthe*div + a2*div_the);
+        d2tdphidt -= gm1*(dtdphi*div + a2*div_phi);
+    }
+
     d2rdrdt = - m.u.x[i][j][k] * d2rdr2 - m.v.x[i][j][k]/rm * d2rdrdthe
             - m.w.x[i][j][k]/rmsinthe * d2rdrdphi
             - (2.0 * m.u.x[i][j][k]/rm + 2.0 * dudr + m.v.x[i][j][k]/rmtathe
@@ -550,6 +570,10 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
         + m.u.x[i][j][k] * d2tdrdt
         + m.v.x[i][j][k]/rm * d2tdthedt
         + m.w.x[i][j][k]/rmsinthe * d2tdphidt;
+    if(m.use_expansion_cooling)
+        m.ft.x[i][j][k] += gm1 * (dtdt * div
+            + a2 * (d2udrdt + d2vdthedt/rm + d2wdphidt/rmsinthe
+                    + (2.0 * dudt + cotthe * dvdt)/rm));
 
     m.fr.x[i][j][k] =
         d2udrdt + d2vdthedt/rm + d2wdphidt/rmsinthe

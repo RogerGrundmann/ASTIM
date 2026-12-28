@@ -198,7 +198,7 @@ inline void InitVariables::initDisturbance(){
     }
 
     // Weak warm pulses for tests: same shape, density at its normal value (1) or
-    // lowered so that (1 + r)*t is unchanged (2). initBalancedState adds r_bal.
+    // lowered so that (1 + r)*t is unchanged (2), or air compressed as in a sound wave (3). initBalancedState adds r_bal.
     if(m.pulse_type > 0){
         #pragma omp parallel for collapse(3)
         for(int i = 0; i < m.im; i++)
@@ -208,7 +208,9 @@ inline void InitVariables::initDisturbance(){
                         + (j-m.jr) * (j-m.jr) + (k-m.kr) * (k-m.kr))/s_0);
                     const double r_b = m.r_bal.empty() ? 0.0 : m.r_bal[i*m.jm + j];
                     m.t.x[i][j][k] = t_start[(i*m.jm + j)*m.km + k] * (1.0 + e);
-                    m.r.x[i][j][k] = (m.pulse_type == 2) ? - (1.0 + r_b) * e / (1.0 + e) : 0.0;
+                    m.r.x[i][j][k] = (m.pulse_type == 2) ? - (1.0 + r_b) * e / (1.0 + e)
+                                   : (m.pulse_type == 3) ? (1.0 + r_b) * (pow(1.0 + e, 1.0/gamma_m1) - 1.0)
+                                   : 0.0;
                     m.tn.x[i][j][k] = m.t.x[i][j][k];
                     m.rn.x[i][j][k] = m.r.x[i][j][k];
                     m.p.x[i][j][k] = 1.0e-6 * (m.r.x[i][j][k] * m.r_0) * m.R_air
@@ -688,6 +690,10 @@ inline void InitVariables::initVelocity(){
 
                     dtdt = - m.u.x[i][j][k] * dtdr - m.v.x[i][j][k] * dtdthe / rm
                            - m.w.x[i][j][k] * dtdphi / rmsinthe;
+                    if(m.use_expansion_cooling)
+                        dtdt -= (m.kappa - 1.0) * m.t.x[i][j][k] / rm
+                                * (2.0 * m.u.x[i][j][k] + rm * dudr
+                                + m.v.x[i][j][k] / tathe + dvdthe + dwdphi / sinthe);
                     // Density is 1 + r, so continuity needs 1 + r in front of
                     // the divergence; the original start value uses r alone.
                     drdt = - (m.use_full_density_rate ? r_c : m.r.x[i][j][k]) / rm

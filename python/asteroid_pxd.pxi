@@ -38,6 +38,7 @@ cdef extern from "cImpactModel.h":
         int continuity_interval
         bool use_thermal_pressure
         double rate_limit
+        bool use_expansion_cooling
         bool use_coriolis_derivatives
         bool use_full_density_rate
         bool use_vertical_balance

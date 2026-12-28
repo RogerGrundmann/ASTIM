@@ -768,6 +768,12 @@ void cImpactModel::resetDensityRate(){
                     + w.x[i][j][k] * (r.x[i][j][k+1] - r.x[i][j][k-1]) / (2.0 * dphi * rmsinthe);
                 zr.x[i][j][k]  = - (1.0 + r.x[i][j][k]) * div - adv;
                 zrn.x[i][j][k] = zr.x[i][j][k];
+                if(!use_expansion_cooling) continue;
+                zt.x[i][j][k]  = - (kappa - 1.0) * t.x[i][j][k] * div
+                    - u.x[i][j][k] * (t.x[i+1][j][k] - t.x[i-1][j][k]) / (2.0 * dr)
+                    - v.x[i][j][k] * (t.x[i][j+1][k] - t.x[i][j-1][k]) / (2.0 * dthe * rm)
+                    - w.x[i][j][k] * (t.x[i][j][k+1] - t.x[i][j][k-1]) / (2.0 * dphi * rmsinthe);
+                ztn.x[i][j][k] = zt.x[i][j][k];
             }
         }
     }
