@@ -630,7 +630,7 @@ inline void BC_Imp::bcMountainSurface(string &bathymetry_filepath){
             }
 
             if(dummy_3 >= 0.0){
-                i_SL = (im - 1) * (dummy_3/m.L_atm);
+                i_SL = m.il * (dummy_3/m.L_atm);
                 for(int i = 0; i <= i_SL; i++){
                     m.h.x[i][j][k] = 1.0;
                 }

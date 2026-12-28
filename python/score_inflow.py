@@ -1,5 +1,5 @@
 # Score run_inflow.sh: the 10-minute fireball run against the calculation in height and distance.
-import os; os.environ['RUN10']='top10'
+import os; os.environ.setdefault('RUN10','top10')
 import numpy as np
 import score_buoy as B,score_imp as I,score_fire10 as S,calc_inflow as C
 from score_weak import J,K,rms
@@ -16,7 +16,7 @@ def cells(c,t):
     p=(kap-1)*(U[3]-.5*(U[1]**2+U[2]**2)/U[0]); R,P=V(hor(rho)),V(hor(at(p))); rb,pb=V(c['rb'][:,None])[:,:,None],V(c['pb'][:,None])[:,:,None]; q,w=R/rb,P/pb
     return dict(r=q,p=w,T=c['T0'][:,None,None]*(w/q-1)*273.15,u=V(hor(uz))/R,v=V(hor(ur*y/rn))/R,w=V(hor(ur*x/rn))/R)
 def model(n):
-    q=I.load('top10',n); g=np.s_[:,J-6:J+7,K-6:K+7]; md=S.med; p=(1+q['r'])*q['t']
+    q=I.load(S.X,n); g=np.s_[:,J-6:J+7,K-6:K+7]; md=S.med; p=(1+q['r'])*q['t']
     return dict(r=((1+q['r'])/(1+md(q['r'])))[g],p=(p/md(p))[g],T=((q['t']-md(q['t']))*273.15)[g],u=((q['u']-md(q['u']))*330)[g],v=((q['v']-md(q['v']))*330)[g],w=((q['w']-md(q['w']))*330)[g]),(q['c'][...,:-1]*S.vol).sum()/S.d0
 side=lambda q:np.stack([q['v'],q['w']])[:,s]
 def noise(a): d=a[3:38]; n=rms(d-d.mean()); return max(rms((2*e[1:-1]-e[:-2]-e[2:])/4) for e in(np.moveaxis(d,1,0),np.moveaxis(d,2,0)))/n

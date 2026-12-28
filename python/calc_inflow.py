@@ -1,6 +1,6 @@
 # Separate calculation in height and distance from the impact (round, flat ground, no rotation, no wind):
 # air with gravity and buoyancy, dust carried along, closed ground, calm normal air above the open top.
-#   python3 calc_inflow.py NAME CELLS_PER_MODEL_CELL DZ [wide]     writes output_inflow/NAME.npz
+#   python3 calc_inflow.py NAME CELLS_PER_MODEL_CELL DZ [wide] [top=KM]     writes output_inflow/NAME.npz
 # "wide" gives the pulse no sideways edge; it must then equal the single-column calculation of score_buoy.py.
 import numpy as np,sys,os
 import score_buoy as B,score_imp as I
@@ -37,4 +37,7 @@ def run(name,nc,dz,wide=False):
             V=prim(U); c=np.sqrt(kap*V[3]/V[0]); h=min(.4/((abs(V[1])+c)/dz+(abs(V[2])+c)*nc/W).max(),x_-t); a=U+h*rhs(U); U=.5*(U+a+h*rhs(a)); t+=h
         out['t%d'%round(x_)]=U.copy()
     os.makedirs('output_inflow',exist_ok=True); np.savez('output_inflow/%s.npz'%name,x=x,z=z,T0=T0,rb=rb[:,0],pb=pb[:,0],vol=vol,c0=c0,dz=dz,nc=nc,**out)
-if __name__=='__main__': run(sys.argv[1],int(sys.argv[2]),float(sys.argv[3]),len(sys.argv)>4)
+if __name__=='__main__':
+    for a in sys.argv[4:]:
+        if a.startswith('top='): L=B.L=1000.*float(a[4:])          # above 20 km the temperature stays as at 20 km
+    run(sys.argv[1],int(sys.argv[2]),float(sys.argv[3]),'wide' in sys.argv[4:])

@@ -1,6 +1,9 @@
 # Top-level Makefile
 # Builds everything: asteroid, Python interface and CLI interface
 
+# Vertical levels of 500 m: 41 = top at 20 km (default), 121 = 60 km. Run make clean when changing it.
+LEVELS ?= 41
+
 CC     = /usr/lib/ggdb
 # -MMD -MP emit a .d file per object listing the headers it included, so a
 # change to a header (or to a param.py-generated .inc) rebuilds every object
@@ -8,7 +11,7 @@ CC     = /usr/lib/ggdb
 # objects against a changed cImpactModel layout: main() kept the old object
 # size on its stack while the constructor wrote the new members past the end,
 # which the stack protector caught only at exit.
-CFLAGS = -Wall -fPIC -std=c++11 -Ilib -Iasteroid -Itinyxml2 -fopenmp -MMD -MP
+CFLAGS = -Wall -fPIC -std=c++11 -Ilib -Iasteroid -Itinyxml2 -fopenmp -MMD -MP -DASTIM_LEVELS=$(LEVELS)
 
 # Common files for the shared lib (libastim.a)
 LIB_OBJ = lib/Array.o lib/Array_2D.o lib/Array_1D.o lib/Config.o lib/Utils.o lib/FFT.o
@@ -50,7 +53,7 @@ analyze:
 python: libastim.a python/pyastim.so
 
 python/pyastim.so: python/pyastim.pyx python/astim.pxd libastim.a
-	cd python && python setup.py build_ext --inplace
+	cd python && LEVELS=$(LEVELS) python setup.py build_ext --inplace
 
 # copy pyastim.so from python dir to impact dir
 $(TARGET_DIR)/pyastim.so: python/pyastim.cpython-310-x86_64-linux-gnu.so

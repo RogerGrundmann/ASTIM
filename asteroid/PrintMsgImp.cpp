@@ -302,8 +302,8 @@ void cImpactModel::searchMinMax_3D(string &name_maxValue, string &name_minValue,
         }
     }
 
-    imax_level = imax * L_atm/(double)(im-1);
-    imin_level = imin * L_atm/(double)(im-1);
+    imax_level = imax * L_atm/(double)il;
+    imin_level = imin * L_atm/(double)il;
 //    maximum latitude and longitude units recalculated
     if(jmax <= 90){
         jmax_deg = 90 - jmax;
@@ -579,7 +579,7 @@ void cImpactModel::steadyQuery(){
                         break;
         default :     cout << choice << "error in iterationPrintout_3D member function in class Accuracy" << endl;
     }
-                        i_loc_level = i_loc * int(L_atm)/(im-1);
+                        i_loc_level = i_loc * int(L_atm)/il;
                         if(j_loc <= 90){
                             j_loc_deg = 90 - j_loc;
                             deg_lat = deg_north;

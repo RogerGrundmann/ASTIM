@@ -137,6 +137,9 @@ make python
 
 # Clean
 make clean
+
+# higher top: 121 levels of 500 m = 60 km (default 41 = 20 km); start from a clean tree
+make clean && make LEVELS=121
 ```
 
 The `param.py` script auto-generates several `.inc`/`.pyx` files that parameterise

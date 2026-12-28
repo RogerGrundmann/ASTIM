@@ -12,7 +12,7 @@ wid=lambda c:(lambda y:(y*x**2).sum()/y.sum()-((y*x).sum()/y.sum())**2)((c[:,55:
 def noise(a): d=(a-med(a))[3:38,60:91,260:291]; n=Q.R(d-d.mean()); return max(Q.R((2*e[1:-1]-e[:-2]-e[2:])/4) for e in(np.moveaxis(d,1,0),np.moveaxis(d,2,0)))/n
 a0=air(s0); d0=(s0['c'][...,:-1]*vol).sum(); w0,n0=wid(s0['c']),noise(s0['t']); last=d0
 if __name__=='__main__':
-    e,b=I.load(X,1000),s0; rock=(e['t']==b['t'])&(e['r']==b['r'])      # rock keeps its start values, which are only for display
+    e,b=I.load(X,max(n for n in range(500,5001,500) if os.path.exists(I.P%(X,n)))),s0; rock=(e['t']==b['t'])&(e['r']==b['r'])      # rock keeps its start values, which are only for display
     for n in(1000,2000,3000,4000,5000):
         if not os.path.exists(I.P%(X,n)): print(n,'missing'); continue
         q=I.load(X,n); a=air(q); d=(q['c'][...,:-1]*vol).sum(); te=(q['t']-med(q['t']))*273.15; tq=np.where(rock,0,q['t']); i,j,k=np.unravel_index(tq.argmax(),tq.shape); c=q['c']; hz=(c*half*z[:,None,None]).sum()/(c*half).sum(); D=c>.01*c.max()

@@ -217,9 +217,10 @@ class ShockSolver {
             double s = 0.0;  for(double x : C[a]) s += x;
             if(!std::isfinite(s)){ lost++; continue; }
             V5 x = C[a];
-            if(x[0] >= 1e-4){ x = prim(x); if(x[4] >= 1e-5) continue; }
-            else x = {1e-4, 0.0, 0.0, 0.0, 1e-5};
-            x[4] = std::max(x[4], 1e-5);  C[a] = cons(x);  bad++;
+            const double d0 = 1e-4*ref[a][0], p0 = 1e-5*ref[a][4];      // shares of the normal state of this height
+            if(x[0] >= d0){ x = prim(x); if(x[4] >= p0) continue; }
+            else x = {d0, 0.0, 0.0, 0.0, p0};
+            x[4] = std::max(x[4], p0);  C[a] = cons(x);  bad++;
         }
         repaired += bad;
         if(bad) std::cout << "      ShockSolver: " << bad << " cells repaired (density or pressure not positive)" << std::endl;

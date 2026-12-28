@@ -32,6 +32,10 @@ class InitVariables;
 class BC_Imp;
 class VelocityInitializer;
 
+#ifndef ASTIM_LEVELS
+#define ASTIM_LEVELS 41                                                 // levels of 500 m: 41 = top at 20 km, 121 = 60 km
+#endif
+
 class cImpactModel{
 
     friend class SolutionProcedureImp;
@@ -69,7 +73,7 @@ public:
     int iter, iter_max;
     double time, time_step, space_step;
 
-    // Uniform-grid layer height in metres (i = 0 at the surface, i = im-1 at L_atm).
+    // Uniform-grid layer height in metres (i = 0 at the surface, i = il at L_atm).
     // Non-dimensional 2*Omega*L/a_0. On the Earth-sized grid (use_earth_radius)
     // L is L_atm, the length scale of the equations; the original small planet
     // used r_earth instead so that rotation acted at all.
@@ -79,7 +83,7 @@ public:
 
     double get_layer_height(int i) const {
         if(i < 0 || i > im - 1) return -1.0;
-        return (double)i * L_atm / (double)(im - 1);
+        return (double)i * L_atm / (double)il;
     }
 
     // Tropopause layer index per latitude row j; populated by init_tropopause_layers().
@@ -95,7 +99,8 @@ private:
     std::streambuf *backup;
 
     const int c43 = 4.0/3.0, c13 = 1.0/3.0;
-    static const int im = 41, jm = 181, km = 361;
+    static const int im = ASTIM_LEVELS, jm = 181, km = 361;             // im: make LEVELS=...
+    static const int il = 40;                                           // levels per L_atm (dr = 1/il), whatever the top
 
     std::vector<double> rodis;
     std::vector<std::vector<double> > s;

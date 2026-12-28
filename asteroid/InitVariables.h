@@ -289,7 +289,7 @@ inline void InitVariables::initHydrostaticBackground(bool set_temperature){
 
 //            for(int i = 1; i < m.im; i++){
             for(int i = 0; i < m.im; i++){
-                const double height = (double)i * m.L_atm/(m.im - 1);   // [m]
+                const double height = (double)i * m.L_atm/m.il;   // [m]
                 const double s_i    = sqrt(std::max(0.0, 1.0 - height * inv_tu2));
 
                 double t_curr = t_u * s_i;                              // [K]
@@ -299,7 +299,7 @@ inline void InitVariables::initHydrostaticBackground(bool set_temperature){
                 // p = p_trop * exp(-g (z - z_trop)/(R T_trop)).
                 if(m.use_isothermal_stratosphere && i > m.get_tropopause_layer(j)){
                     const double z_tr = (double)m.get_tropopause_layer(j)
-                                        * m.L_atm/(m.im - 1);           // [m]
+                                        * m.L_atm/m.il;           // [m]
                     const double s_tr = sqrt(std::max(0.0, 1.0 - z_tr * inv_tu2));
                     t_curr = t_u * s_tr;
                     p_val  = m.p_0 * exp(-tu_be * (1.0 - s_tr))

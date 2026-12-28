@@ -2,7 +2,8 @@
 import numpy as np,os
 import score_dt as S
 P='output_%s-66/[66Ma_Golonka.xyz]_ImpactSound_%d.bin'; near=S.near
-def load(run,n): return {k:np.array(a) for k,a in zip(S.F,np.memmap(P%(run,n),dtype='<f8',mode='r',offset=56,shape=(12,41,181,361)))}
+def load(run,n,cut=41):   # the lowest 41 levels (0 to 20 km), or all with cut=None
+    a=np.memmap(P%(run,n),dtype='<f8',mode='r',offset=56).reshape(12,-1,181,361); return {k:np.array(x[:cut]) for k,x in zip(S.F,a)}
 rm=(6371000./20000+.025*np.arange(41))[:,None,None]; th=np.radians(np.arange(181.))[None,:,None]; sc=np.maximum(.4,np.sin(th)); d=np.radians(1.)
 def implied(q):
     r,u,v,w=(q[k] for k in'ruvw'); D=lambda a,x,h:np.gradient(a,h,axis=x)

@@ -1,3 +1,4 @@
+import os
 from setuptools import Extension, setup
 from Cython.Build import cythonize
 
@@ -5,6 +6,7 @@ extensions = [
     Extension ("pyastim",
               ['pyastim.pyx', 'PythonStream.cpp'],
               language = 'c++',
+              define_macros = [('ASTIM_LEVELS', os.environ.get('LEVELS', '41'))],
               extra_compile_args = ['-std=c++11'],
               libraries = ['astim'],
               include_dirs = ['../asteroid', '../lib', '../tinyxml2'],

@@ -19,7 +19,7 @@
 using namespace std;
 using namespace AtomUtils;
 
-#define MAXI 41
+#define MAXI 241
 #define MAXJ 181
 #define MAXK 361
 

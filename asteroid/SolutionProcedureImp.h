@@ -725,7 +725,7 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
 inline void SolutionProcedureImp::run(){
     cout << endl << "      ASTIM: solveRungeKutta begin ......................." << endl;
 
-    const int im = 41, jm = 181, km = 361;
+    const int im = m.im, jm = 181, km = 361;
     const double dt = m.dt;
 
     auto begin = std::chrono::high_resolution_clock::now();

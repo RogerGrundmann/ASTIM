@@ -219,13 +219,13 @@ private:
         const int tl = m.get_tropopause_layer(j);
         if (tl >= m.im - 1) return;
 
-        const double h_top     = m.get_layer_height(m.im - 1);
+        const double h_top     = m.get_layer_height(m.il);              // 20 km; no wind above, whatever the top
         const double inv_range = 1.0 / (h_top - m.get_layer_height(tl));
 
         #pragma omp parallel for schedule(static)
         for (int k = 0; k < m.km; k++) {
             for (int i = tl; i < m.im; i++) {
-                v_or_w.x[i][j][k] = coeff * (h_top - m.get_layer_height(i)) * inv_range;
+                v_or_w.x[i][j][k] = coeff * std::max(0.0, h_top - m.get_layer_height(i)) * inv_range;
             }
         }
     }

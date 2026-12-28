@@ -523,7 +523,7 @@ void cImpactModel::init_tropopause_layers(){
     const double x_max = tropopause_equator
         * std::sqrt(tropopause_equator / tropopause_pole - 1.0);
 
-    const double dh = L_atm / (double)(im - 1);              // m per radial step
+    const double dh = L_atm / (double)il;              // m per radial step
 
     for(int j = 0; j <= j_half; j++){
         const double x = x_max * (double)(j_half - j) / (double)j_half;
