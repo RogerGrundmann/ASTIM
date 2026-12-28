@@ -88,6 +88,15 @@ def main():
 
             ('use_correct_pressure_sign', 'pressure part of the acceleration derivatives (density equation, wind advection) with the sign of the momentum equations (false = original, opposite sign)', 'bool', True),
 
+# Two gaps left in the density equation after that (ASTIM-RGAP). The Coriolis
+# force acts in the wind equations but was left out of the same space derivatives,
+# so the density equation does not see its divergence. And the start value of dr/dt
+# multiplies the divergence of the wind by r instead of the density 1 + r.
+# Both default false = original.
+
+            ('use_coriolis_derivatives', 'include the Coriolis force in the acceleration derivatives (density equation, wind advection); needs use_coriolis (false = original, left out)', 'bool', False),
+            ('use_full_density_rate', 'start value of the density rate with the divergence times 1 + r (false = original, times r)', 'bool', False),
+
 # Shapiro wiggle-damping. ATOM_Precipitation (1e59daa) identified the RADIAL
 # Shapiro pass on u/v/w as the dominant jet-momentum sink - the jet's vertical
 # shear is exactly what a 1-2-1 filter in i attacks. This scales that pass only;

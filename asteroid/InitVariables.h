@@ -584,7 +584,10 @@ inline void InitVariables::initVelocity(){
 
                     dtdt = - m.u.x[i][j][k] * dtdr - m.v.x[i][j][k] * dtdthe / rm
                            - m.w.x[i][j][k] * dtdphi / rmsinthe;
-                    drdt = - m.r.x[i][j][k] / rm * (2.0 * m.u.x[i][j][k] + rm * dudr
+                    // Density is 1 + r, so continuity needs 1 + r in front of
+                    // the divergence; the original start value uses r alone.
+                    drdt = - (m.use_full_density_rate ? r_c : m.r.x[i][j][k]) / rm
+                           * (2.0 * m.u.x[i][j][k] + rm * dudr
                            + m.v.x[i][j][k] / tathe
                            + dvdthe + dwdphi / sinthe)
                            - m.u.x[i][j][k] * drdr

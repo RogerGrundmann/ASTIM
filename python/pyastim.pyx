@@ -290,6 +290,24 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.use_correct_pressure_sign = <bool> value
     
+    property use_coriolis_derivatives:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_coriolis_derivatives
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_coriolis_derivatives = <bool> value
+    
+    property use_full_density_rate:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_full_density_rate
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_full_density_rate = <bool> value
+    
     property shapiro_radial_velocity:
         def __get__(Impact self):
             self._check_alive()

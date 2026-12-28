@@ -29,6 +29,8 @@ void cImpactModel::SetDefaultConfig() {
   use_impact = true;
   use_basic_circulation = true;
   use_correct_pressure_sign = true;
+  use_coriolis_derivatives = false;
+  use_full_density_rate = false;
   shapiro_radial_velocity = 1.0;
   use_balanced_state = true;
   use_coriolis = true;

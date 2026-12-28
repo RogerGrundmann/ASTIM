@@ -417,6 +417,21 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
             - m.w.x[i][j][k]/rm * (dudphi + cotthe * dvdphi)
             - a2_dr/(r_c * rmsinthe) * (- d2rdphi2 + 1.0/r_c * drdphi * drdphi);
 
+    // Space derivatives of the Coriolis part of dv/dt = + C cos(the) w and
+    // dw/dt = - C cos(the) v (see the end of this function). cos(the) is not
+    // polar-clamped there, so its derivative is the true - sin(the).
+    if(m.use_coriolis && m.use_coriolis_derivatives){
+        const double cor =
+            2.0 * m.omega * m.r_earth / m.a_0 * m.coriolis_scale;
+        const double sin_true = sin(m.the.z[j]);
+        d2vdrdt   += cor * costhe * dwdr;
+        d2vdthedt += cor * (costhe * dwdthe - sin_true * m.w.x[i][j][k]);
+        d2vdphidt += cor * costhe * dwdphi;
+        d2wdrdt   -= cor * costhe * dvdr;
+        d2wdthedt -= cor * (costhe * dvdthe - sin_true * m.v.x[i][j][k]);
+        d2wdphidt -= cor * costhe * dvdphi;
+    }
+
 
     d2cdrdt = - m.u.x[i][j][k] * d2cdr2 - m.v.x[i][j][k] * d2cdrdthe/rm
             - m.w.x[i][j][k] * d2cdrdphi/rmsinthe
