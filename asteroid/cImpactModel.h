@@ -135,6 +135,7 @@ private:
     void captureCellReference();
     // Set zr = dr/dt in the interior air cells to the continuity equation's value.
     void resetDensityRate();
+    void resetWindRates();
     // Relax the zonal mean of u/v toward u_cell_ref/v_cell_ref each step, uniform
     // across longitude, so the impact departure (u_pert) is preserved.
     void relaxCellsToReference();

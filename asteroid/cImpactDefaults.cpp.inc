@@ -35,6 +35,7 @@ void cImpactModel::SetDefaultConfig() {
   use_temperature_gradient = false;
   use_continuity_rate = false;
   continuity_interval = 0;
+  use_momentum_rate = false;
   use_thermal_pressure = false;
   rate_limit = 1.0;
   use_expansion_cooling = false;

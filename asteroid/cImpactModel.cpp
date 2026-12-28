@@ -285,8 +285,9 @@ void cImpactModel::Run(){
             damp_velocity(zw);
         }
 
-        if(use_continuity_rate && (continuity_interval > 0
-            ? n % continuity_interval == 0 : smooth_now)) resetDensityRate();
+        const bool reset_now = continuity_interval > 0 ? n % continuity_interval == 0 : smooth_now;
+        if(use_continuity_rate && reset_now) resetDensityRate();
+        if(use_momentum_rate && reset_now) resetWindRates();
 
         // Hold the prescribed Hadley/Ferrel/polar cells against their natural
         // collapse by relaxing the zonal-mean meridional flow toward them. Runs
@@ -774,6 +775,71 @@ void cImpactModel::resetDensityRate(){
                     - v.x[i][j][k] * (t.x[i][j+1][k] - t.x[i][j-1][k]) / (2.0 * dthe * rm)
                     - w.x[i][j][k] * (t.x[i][j][k+1] - t.x[i][j][k-1]) / (2.0 * dphi * rmsinthe);
                 ztn.x[i][j][k] = zt.x[i][j][k];
+            }
+        }
+    }
+}
+/*
+*
+*/
+void cImpactModel::resetWindRates(){
+    // Momentum equation as in InitVariables::initVelocity, with the solver's Coriolis terms.
+    // Ground and rock are closed walls for the pressure force: the deviation from the
+    // balanced start state has no gradient into them. Their stored values are not used:
+    // the ground keeps its start values, rock holds the reflection table's.
+    const bool thermal = !t_ref.empty();
+    const std::vector<double>& R0 = thermal ? r_ref : r_bal;
+    const double g = 1.0 / kappa;
+    const double cor = use_coriolis ? get_coriolis_coeff() : 0.0;
+    #pragma omp parallel for collapse(2) schedule(static)
+    for(int i = 1; i < im-1; i++){
+        for(int j = 1; j < jm-1; j++){
+            const double rm       = rad.z[i];
+            const double sinthe   = std::max(0.4, sin(the.z[j]));
+            const double cotthe   = cos(the.z[j]) / sinthe;
+            const double cor_v    = cor * cos(the.z[j]);
+            const double rmsinthe = rm * sinthe;
+            const double u_hold   = u_bal.empty() ? 0.0 : u_bal[i*jm + j];
+            for(int k = 1; k < km-1; k++){
+                if(h.x[i][j][k] == 1.0) continue;
+                const double uu = u.x[i][j][k], vv = v.x[i][j][k], ww = w.x[i][j][k];
+                const double a  = t.x[i][j][k] / (1.0 + r.x[i][j][k]);
+                auto D_r   = [&](Array& f){ return (f.x[i+1][j][k] - f.x[i-1][j][k]) / (2.0 * dr); };
+                auto D_the = [&](Array& f){ return (f.x[i][j+1][k] - f.x[i][j-1][k]) / (2.0 * dthe * rm); };
+                auto D_phi = [&](Array& f){ return (f.x[i][j][k+1] - f.x[i][j][k-1]) / (2.0 * dphi * rmsinthe); };
+                auto adv   = [&](Array& f){ return uu * D_r(f) + vv * D_the(f) + ww * D_phi(f); };
+                // difference over two cells of the deviation of f from its start state
+                auto diff  = [&](Array& f, const std::vector<double>& ref, int di, int dj, int dk){
+                    auto dev  = [&](int n){
+                        const int ii = i + n*di, jj = j + n*dj;
+                        return f.x[ii][jj][k + n*dk] - (ref.empty() ? 0.0 : ref[ii*jm + jj]);
+                    };
+                    auto rock = [&](int n){ return h.x[i + n*di][j + n*dj][k + n*dk] == 1.0; };
+                    const double here = dev(0);
+                    const double up   = rock(1) ? here : dev(1);
+                    double down;
+                    if(di == 1 && i == 1) down = (4.0 * here - up) / 3.0;   // ground
+                    else                  down = rock(-1) ? here : dev(-1);
+                    return up - down;
+                };
+                auto force = [&](int di, int dj, int dk){
+                    const double d_r = a * diff(r, R0, di, dj, dk);
+                    return thermal ? - g * (d_r + diff(t, t_ref, di, dj, dk)) : - d_r;
+                };
+                double ref_r = 0.0, ref_the = 0.0;                      // gradient of the balanced density
+                if(!R0.empty()){
+                    ref_r   = (R0[(i+1)*jm + j] - R0[(i-1)*jm + j]) / (2.0 * dr);
+                    ref_the = (R0[i*jm + j+1] - R0[i*jm + j-1]) / (2.0 * dthe * rm);
+                }
+                zu.x[i][j][k] = - adv(u) + (vv*vv + ww*ww) / rm - a * ref_r + u_hold
+                                + force(1, 0, 0) / (2.0 * dr);
+                zv.x[i][j][k] = - adv(v) - (uu*vv - ww*ww*cotthe) / rm - a * ref_the + cor_v * ww
+                                + force(0, 1, 0) / (2.0 * dthe * rm);
+                zw.x[i][j][k] = - adv(w) - (ww*uu + vv*ww*cotthe) / rm - cor_v * vv
+                                + force(0, 0, 1) / (2.0 * dphi * rmsinthe);
+                zun.x[i][j][k] = zu.x[i][j][k];
+                zvn.x[i][j][k] = zv.x[i][j][k];
+                zwn.x[i][j][k] = zw.x[i][j][k];
             }
         }
     }

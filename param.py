@@ -116,7 +116,13 @@ def main():
 # of mass) after every smoothing pass, i.e. every damp_interval steps.
 
             ('use_continuity_rate', 'set the stored density rate back to the one implied by the wind after every smoothing pass (false = original, never)', 'bool', False),
-            ('continuity_interval', 'with use_continuity_rate: reset every N time steps (0 = after every smoothing pass)', 'int', 0),
+            ('continuity_interval', 'with use_continuity_rate or use_momentum_rate: reset every N time steps (0 = after every smoothing pass)', 'int', 0),
+
+# The stored rates of the wind drift in the same way: in a blast they came to push the
+# air down although no force did (ASTIM-HEAT). use_momentum_rate = true sets them back to
+# the acceleration that pressure, wind and Coriolis force give, at the same steps.
+
+            ('use_momentum_rate', 'set the stored wind rates back to the ones implied by the forces, every continuity_interval steps (false = original, never)', 'bool', False),
 
 # The pressure force t/r_c*grad(r) is that of a sound wave, whose warming it contains
 # through the sound speed. Air that is hot for another reason (the impact) exerts no

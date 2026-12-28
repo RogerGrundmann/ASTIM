@@ -83,6 +83,16 @@ inline void BC_Imp::bcRadius()
             if(!m.r_bal.empty())
                 m.r.x[im-1][j][k] += m.r_bal[(im-1)*jm + j]
                     - (c43 * m.r_bal[(im-2)*jm + j] - c13 * m.r_bal[(im-3)*jm + j]);
+            // The ground level follows the air above (zero gradient of the deviation from
+            // the balanced start state); originally it keeps its start values.
+            if(m.use_momentum_rate && m.h.x[0][j][k] == 0.0){
+                auto ground = [&](Array& F, const std::vector<double>& ref){
+                    auto dev = [&](int i){ return F.x[i][j][k] - (ref.empty() ? 0.0 : ref[i*jm + j]); };
+                    F.x[0][j][k] = (ref.empty() ? 0.0 : ref[j]) + c43 * dev(1) - c13 * dev(2);
+                };
+                ground(m.r, m.t_ref.empty() ? m.r_bal : m.r_ref);
+                ground(m.t, m.t_ref);
+            }
             for(int f = 0; f < ni; f++){
                 Array& F = *inner[f];
                 F.x[0][j][k] = c43 * F.x[1][j][k] - c13 * F.x[2][j][k];
