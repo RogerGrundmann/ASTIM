@@ -308,6 +308,15 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.use_temperature_gradient = <bool> value
     
+    property use_continuity_rate:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_continuity_rate
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_continuity_rate = <bool> value
+    
     property use_coriolis_derivatives:
         def __get__(Impact self):
             self._check_alive()

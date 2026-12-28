@@ -101,6 +101,13 @@ def main():
 
             ('use_temperature_gradient', 'include the change of temperature in the derivatives of the pressure force (false = original, temperature taken as constant); needs use_correct_pressure_sign', 'bool', False),
 
+# The solver steps the density by a stored rate dr/dt that nothing ties to the wind,
+# so every small error in its equation adds up (ASTIM-RGAP, ASTIM-POLE-LOSS).
+# use_continuity_rate = true sets it back to the rate the wind implies (conservation
+# of mass) after every smoothing pass, i.e. every damp_interval steps.
+
+            ('use_continuity_rate', 'set the stored density rate back to the one implied by the wind after every smoothing pass (false = original, never)', 'bool', False),
+
 # Two gaps left in the density equation after that (ASTIM-RGAP). The Coriolis
 # force acts in the wind equations but was left out of the same space derivatives,
 # so the density equation does not see its divergence. And the start value of dr/dt

@@ -35,6 +35,7 @@
     Config::FillBoolWithElement(elem_asteroid, "use_earth_radius", use_earth_radius);
     Config::FillBoolWithElement(elem_asteroid, "use_correct_pressure_sign", use_correct_pressure_sign);
     Config::FillBoolWithElement(elem_asteroid, "use_temperature_gradient", use_temperature_gradient);
+    Config::FillBoolWithElement(elem_asteroid, "use_continuity_rate", use_continuity_rate);
     Config::FillBoolWithElement(elem_asteroid, "use_coriolis_derivatives", use_coriolis_derivatives);
     Config::FillBoolWithElement(elem_asteroid, "use_full_density_rate", use_full_density_rate);
     Config::FillBoolWithElement(elem_asteroid, "use_vertical_balance", use_vertical_balance);

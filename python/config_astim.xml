@@ -25,6 +25,7 @@
         <use_earth_radius>false</use_earth_radius>  <!-- ground at r_earth from the centre, Coriolis scaled with L_atm (false = original, ground 20 km from the centre, Coriolis scaled with r_earth) (bool) -->
         <use_correct_pressure_sign>true</use_correct_pressure_sign>  <!-- pressure part of the acceleration derivatives (density equation, wind advection) with the sign of the momentum equations (false = original, opposite sign) (bool) -->
         <use_temperature_gradient>false</use_temperature_gradient>  <!-- include the change of temperature in the derivatives of the pressure force (false = original, temperature taken as constant); needs use_correct_pressure_sign (bool) -->
+        <use_continuity_rate>false</use_continuity_rate>  <!-- set the stored density rate back to the one implied by the wind after every smoothing pass (false = original, never) (bool) -->
         <use_coriolis_derivatives>false</use_coriolis_derivatives>  <!-- include the Coriolis force in the acceleration derivatives (density equation, wind advection); needs use_coriolis (false = original, left out) (bool) -->
         <use_full_density_rate>false</use_full_density_rate>  <!-- start value of the density rate with the divergence times 1 + r (false = original, times r) (bool) -->
         <use_vertical_balance>false</use_vertical_balance>  <!-- hold the vertical pressure force of the balanced start density by a constant opposite force (false = original, not held) (bool) -->

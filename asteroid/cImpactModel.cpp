@@ -264,6 +264,8 @@ void cImpactModel::Run(){
             damp_velocity(zu);
             damp_velocity(zv);
             damp_velocity(zw);
+
+            if(use_continuity_rate) resetDensityRate();
         }
 
         // Hold the prescribed Hadley/Ferrel/polar cells against their natural
@@ -704,6 +706,35 @@ void cImpactModel::MachNumber(){
 
     cout << "      ASTIM: MachNumber end ......................." << endl;
     return;
+}
+/*
+*
+*/
+void cImpactModel::resetDensityRate(){
+    // dr/dt = - (1 + r) div(V) - V * grad(r), with the solver's metric and clamp.
+    #pragma omp parallel for collapse(2) schedule(static)
+    for(int i = 1; i < im-1; i++){
+        for(int j = 1; j < jm-1; j++){
+            const double rm       = rad.z[i];
+            const double sinthe   = std::max(0.4, sin(the.z[j]));
+            const double cotthe   = cos(the.z[j]) / sinthe;
+            const double rmsinthe = rm * sinthe;
+            for(int k = 1; k < km-1; k++){
+                if(h.x[i][j][k] == 1.0) continue;
+                const double div =
+                      (u.x[i+1][j][k] - u.x[i-1][j][k]) / (2.0 * dr)
+                    + (2.0 * u.x[i][j][k] + v.x[i][j][k] * cotthe) / rm
+                    + (v.x[i][j+1][k] - v.x[i][j-1][k]) / (2.0 * dthe * rm)
+                    + (w.x[i][j][k+1] - w.x[i][j][k-1]) / (2.0 * dphi * rmsinthe);
+                const double adv =
+                      u.x[i][j][k] * (r.x[i+1][j][k] - r.x[i-1][j][k]) / (2.0 * dr)
+                    + v.x[i][j][k] * (r.x[i][j+1][k] - r.x[i][j-1][k]) / (2.0 * dthe * rm)
+                    + w.x[i][j][k] * (r.x[i][j][k+1] - r.x[i][j][k-1]) / (2.0 * dphi * rmsinthe);
+                zr.x[i][j][k]  = - (1.0 + r.x[i][j][k]) * div - adv;
+                zrn.x[i][j][k] = zr.x[i][j][k];
+            }
+        }
+    }
 }
 /*
 *

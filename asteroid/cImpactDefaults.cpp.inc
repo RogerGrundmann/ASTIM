@@ -31,6 +31,7 @@ void cImpactModel::SetDefaultConfig() {
   use_earth_radius = false;
   use_correct_pressure_sign = true;
   use_temperature_gradient = false;
+  use_continuity_rate = false;
   use_coriolis_derivatives = false;
   use_full_density_rate = false;
   use_vertical_balance = false;

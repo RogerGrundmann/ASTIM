@@ -32,6 +32,7 @@ cdef extern from "cImpactModel.h":
         bool use_earth_radius
         bool use_correct_pressure_sign
         bool use_temperature_gradient
+        bool use_continuity_rate
         bool use_coriolis_derivatives
         bool use_full_density_rate
         bool use_vertical_balance
