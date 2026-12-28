@@ -34,9 +34,11 @@
     Config::FillBoolWithElement(elem_asteroid, "use_basic_circulation", use_basic_circulation);
     Config::FillBoolWithElement(elem_asteroid, "use_earth_radius", use_earth_radius);
     Config::FillBoolWithElement(elem_asteroid, "use_correct_pressure_sign", use_correct_pressure_sign);
+    Config::FillBoolWithElement(elem_asteroid, "use_temperature_gradient", use_temperature_gradient);
     Config::FillBoolWithElement(elem_asteroid, "use_coriolis_derivatives", use_coriolis_derivatives);
     Config::FillBoolWithElement(elem_asteroid, "use_full_density_rate", use_full_density_rate);
     Config::FillBoolWithElement(elem_asteroid, "use_vertical_balance", use_vertical_balance);
+    Config::FillBoolWithElement(elem_asteroid, "use_balanced_boundary", use_balanced_boundary);
     Config::FillDoubleWithElement(elem_asteroid, "shapiro_radial_velocity", shapiro_radial_velocity);
     Config::FillBoolWithElement(elem_asteroid, "use_balanced_state", use_balanced_state);
     Config::FillBoolWithElement(elem_asteroid, "use_coriolis", use_coriolis);
@@ -53,6 +55,8 @@
     Config::FillDoubleWithElement(elem_asteroid, "cell_relax_tau", cell_relax_tau);
     Config::FillIntWithElement(elem_asteroid, "nm", nm);
     Config::FillIntWithElement(elem_asteroid, "nm_last", nm_last);
+    Config::FillDoubleWithElement(elem_asteroid, "dt", dt);
+    Config::FillIntWithElement(elem_asteroid, "damp_interval", damp_interval);
     Config::FillIntWithElement(elem_asteroid, "n_print_max", n_print_max);
     Config::FillIntWithElement(elem_asteroid, "panorama_max", panorama_max);
     Config::FillBoolWithElement(elem_asteroid, "transfer_binary", transfer_binary);

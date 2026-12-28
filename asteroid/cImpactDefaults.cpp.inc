@@ -30,9 +30,11 @@ void cImpactModel::SetDefaultConfig() {
   use_basic_circulation = true;
   use_earth_radius = false;
   use_correct_pressure_sign = true;
+  use_temperature_gradient = false;
   use_coriolis_derivatives = false;
   use_full_density_rate = false;
   use_vertical_balance = false;
+  use_balanced_boundary = false;
   shapiro_radial_velocity = 1.0;
   use_balanced_state = true;
   use_coriolis = true;
@@ -49,6 +51,8 @@ void cImpactModel::SetDefaultConfig() {
   cell_relax_tau = 5.0;
   nm = 200;
   nm_last = 100;
+  dt = 0.001;
+  damp_interval = 10;
   n_print_max = 20;
   panorama_max = 100;
   transfer_binary = true;

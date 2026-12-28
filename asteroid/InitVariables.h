@@ -406,6 +406,7 @@ inline void InitVariables::initVerticalBalance(){
         const int a = std::max(0, j-1), b = std::min(jm-1, j+1);
         return (f[i*jm + b] - f[i*jm + a]) / ((b - a) * m.dthe);
     };
+    if(m.use_balanced_boundary) m.r_bal = rb;
     m.u_bal.assign(im*jm, 0.0);
     m.u_bal_dr = m.u_bal_dthe = m.u_bal;
     double max_f = 0.0;
@@ -490,6 +491,9 @@ inline void InitVariables::initVelocity(){
            dudt = 0.0, dvdt   = 0.0, dwdt   = 0.0;
     double r_c = 0.0;
     const bool vertical_balance = !m.u_bal.empty();
+    // The passes below give the start wind a push proportional to this step. It is
+    // fixed so that the start state does not change with the run's time step dt.
+    const double dt_start = 0.001;
 
     auto begin = std::chrono::high_resolution_clock::now();
 
@@ -537,7 +541,7 @@ inline void InitVariables::initVelocity(){
                     rmsinthe = rm * sinthe;
                     cotthe = cos(m.the.z[j]) / sinthe;
 
-                    a = m.u.x[i][j][k] - m.dt * (m.u.x[i][j][k] / dr2
+                    a = m.u.x[i][j][k] - dt_start * (m.u.x[i][j][k] / dr2
                         * (m.u.x[i+1][j][k] - m.u.x[i-1][j][k])
                         + m.v.x[i][j][k] / (rm * dthe2)
                         * (m.u.x[i][j+1][k] - m.u.x[i][j-1][k])
@@ -548,9 +552,9 @@ inline void InitVariables::initVelocity(){
                         + (m.r.x[i+1][j][k] - m.r.x[i-1][j][k]) / dr2
                         * m.t.x[i][j][k] / r_c);
 //                        * a2/r_c);
-                    if(vertical_balance) a += m.dt * m.u_bal[i*m.jm + j];
+                    if(vertical_balance) a += dt_start * m.u_bal[i*m.jm + j];
 
-                    b = m.v.x[i][j][k] - m.dt * (m.u.x[i][j][k] / dr2
+                    b = m.v.x[i][j][k] - dt_start * (m.u.x[i][j][k] / dr2
                         * (m.v.x[i+1][j][k] - m.v.x[i-1][j][k])
                         + m.v.x[i][j][k] / (rm * dthe2)
                         * (m.v.x[i][j+1][k] - m.v.x[i][j-1][k])
@@ -562,7 +566,7 @@ inline void InitVariables::initVelocity(){
                         * m.t.x[i][j][k] / r_c);
 //                        * a2/r_c);
 
-                    cc = m.w.x[i][j][k] - m.dt * (m.u.x[i][j][k] / dr2
+                    cc = m.w.x[i][j][k] - dt_start * (m.u.x[i][j][k] / dr2
                         * (m.w.x[i+1][j][k] - m.w.x[i-1][j][k])
                         + m.v.x[i][j][k] / (rm * dthe2)
                         * (m.w.x[i][j+1][k] - m.w.x[i][j-1][k])

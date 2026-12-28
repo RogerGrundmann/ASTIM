@@ -417,6 +417,23 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
             - m.w.x[i][j][k]/rm * (dudphi + cotthe * dvdphi)
             - a2_dr/(r_c * rmsinthe) * (- d2rdphi2 + 1.0/r_c * drdphi * drdphi);
 
+    // Temperature part of the space derivatives of -t/r_c * grad(r); the terms
+    // above hold t constant.
+    if(m.use_temperature_gradient){
+        const double fr_r   = drdr/r_c;
+        const double fr_the = drdthe/(r_c * rm);
+        const double fr_phi = drdphi/(r_c * rmsinthe);
+        d2udrdt   -= dtdr   * fr_r;
+        d2udthedt -= dtdthe * fr_r;
+        d2udphidt -= dtdphi * fr_r;
+        d2vdrdt   -= dtdr   * fr_the;
+        d2vdthedt -= dtdthe * fr_the;
+        d2vdphidt -= dtdphi * fr_the;
+        d2wdrdt   -= dtdr   * fr_phi;
+        d2wdthedt -= dtdthe * fr_phi;
+        d2wdphidt -= dtdphi * fr_phi;
+    }
+
     // Space derivatives of the constant force that holds the balanced start
     // density. It has no time derivative, so fu itself is not changed.
     if(!m.u_bal.empty()){
@@ -576,6 +593,14 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
         + m.u.x[i][j][k] * d2wdrdt + m.v.x[i][j][k]/rm * d2wdthedt
         + a2/(r_c * rmsinthe) * d2rdphidt
         - a2/(r_c * r_c * rmsinthe) * drdphi * drdt;
+
+    // The same for the time derivative of the pressure force. It enters f with
+    // the opposite sign, like the density part above.
+    if(m.use_temperature_gradient){
+        m.fu.x[i][j][k] += dtdt * drdr/r_c;
+        m.fv.x[i][j][k] += dtdt * drdthe/(r_c * rm);
+        m.fw.x[i][j][k] += dtdt * drdphi/(r_c * rmsinthe);
+    }
 
     m.fc.x[i][j][k] =
         dcdr * dudt

@@ -95,6 +95,12 @@ def main():
 
             ('use_correct_pressure_sign', 'pressure part of the acceleration derivatives (density equation, wind advection) with the sign of the momentum equations (false = original, opposite sign)', 'bool', True),
 
+# The derivatives of the pressure force t/r_c*grad(r) treated t as constant. The
+# source this leaves in the density equation is the same at all heights and drives
+# air from the poles to the equator (ASTIM-POLE-LOSS). Default false = original.
+
+            ('use_temperature_gradient', 'include the change of temperature in the derivatives of the pressure force (false = original, temperature taken as constant); needs use_correct_pressure_sign', 'bool', False),
+
 # Two gaps left in the density equation after that (ASTIM-RGAP). The Coriolis
 # force acts in the wind equations but was left out of the same space derivatives,
 # so the density equation does not see its divergence. And the start value of dr/dt
@@ -110,6 +116,14 @@ def main():
 # opposite force. It needs use_balanced_state and use_correct_pressure_sign.
 
             ('use_vertical_balance', 'hold the vertical pressure force of the balanced start density by a constant opposite force (false = original, not held)', 'bool', False),
+
+# The lid sets the density to zero vertical gradient and the ground copies the cell
+# above, both against the balanced start density, which varies with height. The
+# unbalanced force at both ends drained the polar air (ASTIM-POLE-LOSS).
+# use_balanced_boundary = true applies the same rules to the deviation from the
+# balanced density. It needs use_vertical_balance.
+
+            ('use_balanced_boundary', 'density conditions at the lid, the ground and terrain corners act on the deviation from the balanced start density; needs use_vertical_balance (false = original, on the density change itself)', 'bool', False),
 
 # Shapiro wiggle-damping. ATOM_Precipitation (1e59daa) identified the RADIAL
 # Shapiro pass on u/v/w as the dominant jet-momentum sink - the jet's vertical
@@ -181,6 +195,12 @@ def main():
 #            ('nm_last', 'absolute step count from previous run (0 = fresh start)', 'int', 0),
             ('nm', 'max number of time steps per run', 'int', 200),
             ('nm_last', 'absolute step count from previous run (0 = fresh start)', 'int', 100),
+
+# Time step in units of L_atm/a_0 = 60.6 s. The smoothing runs every damp_interval
+# steps, so with a larger dt it acts less often per second: keep dt*damp_interval.
+
+            ('dt', 'time step in units of L_atm/a_0, 0.001 = 0.0606 s', 'double', 0.001),
+            ('damp_interval', 'smooth all fields every N time steps', 'int', 10),
 
             ('n_print_max', 'number of time steps before printing results', 'int', 20),
             ('panorama_max', 'number of time steps before printing panorama', 'int', 100),

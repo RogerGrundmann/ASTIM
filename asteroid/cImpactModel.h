@@ -61,7 +61,7 @@ public:
 
     #include "ImpactParams.h.inc"
 
-    static const double pi180, the_degree, phi_degree, dthe, dphi, dr, dt;
+    static const double pi180, the_degree, phi_degree, dthe, dphi, dr;
     static const double the0, phi0, r0;
 
     int n, n_print, panorama;
@@ -228,6 +228,8 @@ private:
     // Constant vertical force that holds the balanced start density, and its
     // space derivatives, [i*jm + j]. Filled by InitVariables::initVerticalBalance.
     std::vector<double> u_bal, u_bal_dr, u_bal_dthe;
+    // The balanced density itself, [i*jm + j]; empty unless use_balanced_boundary.
+    std::vector<double> r_bal;
 };
 
 #endif

@@ -31,9 +31,11 @@ cdef extern from "cImpactModel.h":
         bool use_basic_circulation
         bool use_earth_radius
         bool use_correct_pressure_sign
+        bool use_temperature_gradient
         bool use_coriolis_derivatives
         bool use_full_density_rate
         bool use_vertical_balance
+        bool use_balanced_boundary
         double shapiro_radial_velocity
         bool use_balanced_state
         bool use_coriolis
@@ -50,6 +52,8 @@ cdef extern from "cImpactModel.h":
         double cell_relax_tau
         int nm
         int nm_last
+        double dt
+        int damp_interval
         int n_print_max
         int panorama_max
         bool transfer_binary

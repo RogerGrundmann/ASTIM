@@ -76,6 +76,10 @@ inline void BC_Imp::bcRadius()
                 Array& F = *outer[f];
                 F.x[im-1][j][k] = c43 * F.x[im-2][j][k] - c13 * F.x[im-3][j][k];
             }
+            // Zero gradient of the deviation from the balanced density.
+            if(!m.r_bal.empty())
+                m.r.x[im-1][j][k] += m.r_bal[(im-1)*jm + j]
+                    - (c43 * m.r_bal[(im-2)*jm + j] - c13 * m.r_bal[(im-3)*jm + j]);
             for(int f = 0; f < ni; f++){
                 Array& F = *inner[f];
                 F.x[0][j][k] = c43 * F.x[1][j][k] - c13 * F.x[2][j][k];
@@ -374,7 +378,12 @@ inline void BC_Imp::bcMountReflection()
                 if (f > F_CAP) f = F_CAP;
 
                 // Density: amplified by the (capped) reflection factor.
-                m.r.x[i][j][k] = f * m.r.x[fi][fj][fk];
+                // With use_balanced_boundary only the deviation is reflected.
+                if(m.r_bal.empty())
+                    m.r.x[i][j][k] = f * m.r.x[fi][fj][fk];
+                else
+                    m.r.x[i][j][k] = m.r_bal[i*jm + j]
+                        + f * (m.r.x[fi][fj][fk] - m.r_bal[fi*jm + fj]);
 
                 // Remaining scalars: 2-point Neumann from the fluid side, with a
                 // 1-point fallback when the second fluid cell is out of bounds / solid.
@@ -428,6 +437,9 @@ inline void BC_Imp::bcMountCorners(){
 
                     m.t.x[i][j][k] = (m.t.x[i+1][j][k] + m.t.x[i][j+1][k])/2.0;
                     m.r.x[i][j][k] = (m.r.x[i+1][j][k] + m.r.x[i][j+1][k])/2.0;
+                    if(!m.r_bal.empty())
+                        m.r.x[i][j][k] += m.r_bal[i*jm + j]
+                            - 0.5 * (m.r_bal[(i+1)*jm + j] + m.r_bal[i*jm + j+1]);
                     m.c.x[i][j][k] = (m.c.x[i+1][j][k] + m.c.x[i][j+1][k])/2.0;
                     m.p.x[i][j][k] = (m.p.x[i+1][j][k] + m.p.x[i][j+1][k])/2.0;
 
@@ -449,6 +461,9 @@ inline void BC_Imp::bcMountCorners(){
 
                     m.t.x[i][j][k] = (m.t.x[i+1][j][k] + m.t.x[i][j-1][k])/2.0;
                     m.r.x[i][j][k] = (m.r.x[i+1][j][k] + m.r.x[i][j-1][k])/2.0;
+                    if(!m.r_bal.empty())
+                        m.r.x[i][j][k] += m.r_bal[i*jm + j]
+                            - 0.5 * (m.r_bal[(i+1)*jm + j] + m.r_bal[i*jm + j-1]);
                     m.c.x[i][j][k] = (m.c.x[i+1][j][k] + m.c.x[i][j-1][k])/2.0;
                     m.p.x[i][j][k] = (m.p.x[i+1][j][k] + m.p.x[i][j-1][k])/2.0;
 
@@ -470,6 +485,9 @@ inline void BC_Imp::bcMountCorners(){
 
                     m.t.x[i][j][k] = (m.t.x[i+1][j][k] + m.t.x[i][j][k+1])/2.0;
                     m.r.x[i][j][k] = (m.r.x[i+1][j][k] + m.r.x[i][j][k+1])/2.0;
+                    if(!m.r_bal.empty())
+                        m.r.x[i][j][k] += m.r_bal[i*jm + j]
+                            - 0.5 * (m.r_bal[(i+1)*jm + j] + m.r_bal[i*jm + j]);
                     m.c.x[i][j][k] = (m.c.x[i+1][j][k] + m.c.x[i][j][k+1])/2.0;
                     m.p.x[i][j][k] = (m.p.x[i+1][j][k] + m.p.x[i][j][k+1])/2.0;
 
@@ -491,6 +509,9 @@ inline void BC_Imp::bcMountCorners(){
 
                     m.t.x[i][j][k] = (m.t.x[i+1][j][k] + m.t.x[i][j][k-1])/2.0;
                     m.r.x[i][j][k] = (m.r.x[i+1][j][k] + m.r.x[i][j][k-1])/2.0;
+                    if(!m.r_bal.empty())
+                        m.r.x[i][j][k] += m.r_bal[i*jm + j]
+                            - 0.5 * (m.r_bal[(i+1)*jm + j] + m.r_bal[i*jm + j]);
                     m.c.x[i][j][k] = (m.c.x[i+1][j][k] + m.c.x[i][j][k-1])/2.0;
                     m.p.x[i][j][k] = (m.p.x[i+1][j][k] + m.p.x[i][j][k-1])/2.0;
 

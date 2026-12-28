@@ -24,10 +24,6 @@ const double cImpactModel::dthe = the_degree / pi180;
 const double cImpactModel::dphi = phi_degree / pi180;
 const double cImpactModel::dr = 0.025;                                  // 0.025 x 40 = 1.0 compares to 16 km : 40 = 400 m for 1 radial step
 
-const double cImpactModel::dt = 0.001;                                  // convergence
-//const double cImpactModel::dt = 0.0001;                                 // convergence
-//const double cImpactModel::dt = 0.0005;                                 // convergence
-
 const double cImpactModel::the0 = 0.0;                                  // 
 const double cImpactModel::phi0 = 0.0;                                  // 
 const double cImpactModel::r0 = 1.0; 
@@ -249,12 +245,8 @@ void cImpactModel::Run(){
         // Periodic Shapiro wiggle-damping: suppresses 2-Δx oscillations that
         // accumulate near the CFL ceiling without changing physical wave speed.
         // Tune damp_interval down (more aggressive) if running near dt = CFL_max.
-//        const int damp_interval = 15;                                 caused explosions
-        const int damp_interval = 10;
-//        const int damp_interval = 4;
-//        const int damp_interval = 2;
-//        const int damp_interval = 1;
-        if(n % damp_interval == 0){
+        // damp_interval = 15 at dt = 0.001 caused explosions.
+        if((damp_interval > 0) && (n % damp_interval == 0)){
             damp_wiggles(t,  nullptr, true, true, true);
             damp_wiggles(r,  nullptr, true, true, true);
             damp_wiggles(c,  nullptr, true, true, true);

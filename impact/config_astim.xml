@@ -24,9 +24,11 @@
         <use_basic_circulation>true</use_basic_circulation>  <!-- lay down a steady Hadley/Ferrel/polar cell velocity field as base flow (bool) -->
         <use_earth_radius>false</use_earth_radius>  <!-- ground at r_earth from the centre, Coriolis scaled with L_atm (false = original, ground 20 km from the centre, Coriolis scaled with r_earth) (bool) -->
         <use_correct_pressure_sign>true</use_correct_pressure_sign>  <!-- pressure part of the acceleration derivatives (density equation, wind advection) with the sign of the momentum equations (false = original, opposite sign) (bool) -->
+        <use_temperature_gradient>false</use_temperature_gradient>  <!-- include the change of temperature in the derivatives of the pressure force (false = original, temperature taken as constant); needs use_correct_pressure_sign (bool) -->
         <use_coriolis_derivatives>false</use_coriolis_derivatives>  <!-- include the Coriolis force in the acceleration derivatives (density equation, wind advection); needs use_coriolis (false = original, left out) (bool) -->
         <use_full_density_rate>false</use_full_density_rate>  <!-- start value of the density rate with the divergence times 1 + r (false = original, times r) (bool) -->
         <use_vertical_balance>false</use_vertical_balance>  <!-- hold the vertical pressure force of the balanced start density by a constant opposite force (false = original, not held) (bool) -->
+        <use_balanced_boundary>false</use_balanced_boundary>  <!-- density conditions at the lid, the ground and terrain corners act on the deviation from the balanced start density; needs use_vertical_balance (false = original, on the density change itself) (bool) -->
         <shapiro_radial_velocity>1.0</shapiro_radial_velocity>  <!-- strength multiplier for the radial Shapiro pass on u/v/w (1.0 = original, 0.0 = off) (double) -->
         <use_balanced_state>true</use_balanced_state>  <!-- give the initial density field the meridional structure that balances the prescribed jet (bool) -->
         <use_coriolis>true</use_coriolis>  <!-- include the Coriolis force (traditional approximation) (bool) -->
@@ -43,6 +45,8 @@
         <cell_relax_tau>5.0</cell_relax_tau>  <!-- e-folding time in seconds for the cell relaxation (smaller = stronger; only the zonal mean is nudged, so u_pert is preserved) (double) -->
         <nm>200</nm>  <!-- max number of time steps per run (int) -->
         <nm_last>100</nm_last>  <!-- absolute step count from previous run (0 = fresh start) (int) -->
+        <dt>0.001</dt>  <!-- time step in units of L_atm/a_0, 0.001 = 0.0606 s (double) -->
+        <damp_interval>10</damp_interval>  <!-- smooth all fields every N time steps (int) -->
         <n_print_max>20</n_print_max>  <!-- number of time steps before printing results (int) -->
         <panorama_max>100</panorama_max>  <!-- number of time steps before printing panorama (int) -->
         <transfer_binary>true</transfer_binary>  <!-- write restart files as binary .bin instead of ASCII .transfer (bool) -->

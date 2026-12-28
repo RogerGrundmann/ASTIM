@@ -299,6 +299,15 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.use_correct_pressure_sign = <bool> value
     
+    property use_temperature_gradient:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_temperature_gradient
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_temperature_gradient = <bool> value
+    
     property use_coriolis_derivatives:
         def __get__(Impact self):
             self._check_alive()
@@ -325,6 +334,15 @@ cdef class Impact:
         def __set__(Impact self, value):
             self._check_alive()
             self._thisptr.use_vertical_balance = <bool> value
+    
+    property use_balanced_boundary:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_balanced_boundary
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_balanced_boundary = <bool> value
     
     property shapiro_radial_velocity:
         def __get__(Impact self):
@@ -469,6 +487,24 @@ cdef class Impact:
         def __set__(Impact self, value):
             self._check_alive()
             self._thisptr.nm_last = <int> value
+    
+    property dt:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.dt
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.dt = <double> value
+    
+    property damp_interval:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.damp_interval
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.damp_interval = <int> value
     
     property n_print_max:
         def __get__(Impact self):
