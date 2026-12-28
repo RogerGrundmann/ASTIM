@@ -113,6 +113,10 @@ void cImpactModel::Run(){
 
     resetArrays();    
 
+    // Set here, not in the constructor: the config is only known now.
+    if(use_earth_radius)
+        rad.Coordinates(im, r_earth / L_atm, dr);
+
     cout.precision(6);
     cout.setf(ios::fixed);
 
@@ -168,6 +172,7 @@ void cImpactModel::Run(){
         InitVariables iv(*this);
 
         iv.initTemperatureData();
+        iv.initVerticalBalance();
         damp_wiggles(t,   nullptr, true, true, true);
 
         iv.initDisturbance();
@@ -198,6 +203,7 @@ void cImpactModel::Run(){
         // resetArrays() zero made every resumed run report p_stat and rho as
         // the bare perturbation, i.e. ~1013 hPa and ~1.2 kg/m³ too low.
         InitVariables(*this).initHydrostaticBackground(false);
+        InitVariables(*this).initVerticalBalance();
     }
 
     MachNumber();

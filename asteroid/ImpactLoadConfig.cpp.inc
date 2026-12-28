@@ -32,9 +32,11 @@
     Config::FillIntWithElement(elem_asteroid, "kr", kr);
     Config::FillBoolWithElement(elem_asteroid, "use_impact", use_impact);
     Config::FillBoolWithElement(elem_asteroid, "use_basic_circulation", use_basic_circulation);
+    Config::FillBoolWithElement(elem_asteroid, "use_earth_radius", use_earth_radius);
     Config::FillBoolWithElement(elem_asteroid, "use_correct_pressure_sign", use_correct_pressure_sign);
     Config::FillBoolWithElement(elem_asteroid, "use_coriolis_derivatives", use_coriolis_derivatives);
     Config::FillBoolWithElement(elem_asteroid, "use_full_density_rate", use_full_density_rate);
+    Config::FillBoolWithElement(elem_asteroid, "use_vertical_balance", use_vertical_balance);
     Config::FillDoubleWithElement(elem_asteroid, "shapiro_radial_velocity", shapiro_radial_velocity);
     Config::FillBoolWithElement(elem_asteroid, "use_balanced_state", use_balanced_state);
     Config::FillBoolWithElement(elem_asteroid, "use_coriolis", use_coriolis);

@@ -16,7 +16,9 @@ def f(a):
     cold=d['temperature'].min()
     return it,run,round(float(d['temperature'].max())),round(float(cold),1),round(float(mid),1),round(float(s.max())),round(float(a_[M.any(2)].max()),1),float(np.nonzero(M)[2].max()*.5),round(float(q.max())),round(float(dp.max())),round(float(dp.min())),round(float(a_[k[0],k[1]]),1),k[2]*.5,round(float(a_[W[:,:,1:4].any(2)].max()),1) if W[:,:,1:4].any() else None, round(float(np.sqrt((dp[a_<30]**2).mean())),1)
 if __name__=='__main__':
-    J=[(r,c,n) for n in(100,200,300,400,500) for r,c in(('output_fix-66','output_noimp-66'),('output_fixsign-66','output_sign-66'))]
+    # usage: cmp_impact.py [<run>:<control without impact, same settings> ...]
+    P=[x.split(':') for x in sys.argv[1:]] or (('output_fix-66','output_noimp-66'),('output_fixsign-66','output_sign-66'))
+    J=[(r,c,n) for n in(100,200,300,400,500) for r,c in P]
     with X(5) as p: R=list(p.map(f,J))
     print('step run | Tmax Tmin | centre wind, fastest m/s | dust reach deg, top km, max | wave max, min hPa, at deg, km | reach deg 0.5-1.5 km (>10 hPa) | rms within 30 deg hPa')
     for x in R: print(*x)

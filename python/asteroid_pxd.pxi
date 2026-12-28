@@ -29,9 +29,11 @@ cdef extern from "cImpactModel.h":
         int kr
         bool use_impact
         bool use_basic_circulation
+        bool use_earth_radius
         bool use_correct_pressure_sign
         bool use_coriolis_derivatives
         bool use_full_density_rate
+        bool use_vertical_balance
         double shapiro_radial_velocity
         bool use_balanced_state
         bool use_coriolis

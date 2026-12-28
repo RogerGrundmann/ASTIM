@@ -281,6 +281,15 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.use_basic_circulation = <bool> value
     
+    property use_earth_radius:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_earth_radius
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_earth_radius = <bool> value
+    
     property use_correct_pressure_sign:
         def __get__(Impact self):
             self._check_alive()
@@ -307,6 +316,15 @@ cdef class Impact:
         def __set__(Impact self, value):
             self._check_alive()
             self._thisptr.use_full_density_rate = <bool> value
+    
+    property use_vertical_balance:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_vertical_balance
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_vertical_balance = <bool> value
     
     property shapiro_radial_velocity:
         def __get__(Impact self):

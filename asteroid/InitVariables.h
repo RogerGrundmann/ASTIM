@@ -39,12 +39,21 @@ public:
     // Meridional density structure that balances the prescribed zonal jet.
     void initBalancedState();
 
+    // Constant force that holds the vertical pressure force of that structure.
+    // Built from the hydrostatic background and the prescribed jet alone, so a
+    // resumed run rebuilds the same force. Call after initHydrostaticBackground.
+    void initVerticalBalance();
+
     // Hydrostatic background (p_stat_bg, rho_bg). It is a function of the grid
     // alone, so a resumed run has to rebuild it — it is not carried in the
     // transfer file. set_temperature = false leaves the loaded t untouched.
     void initHydrostaticBackground(bool set_temperature);
 
 private:
+    // Balanced density change along one level for a zonal-mean jet and temperature.
+    std::vector<double> balancedDensity(double rm, const std::vector<double>& wbar,
+                                        const std::vector<double>& tbar) const;
+
     cImpactModel& m;
 };
 
@@ -330,15 +339,95 @@ inline void InitVariables::initHydrostaticBackground(bool set_temperature){
 // The integration constant is fixed by removing the sin(theta)-weighted mean at
 // each level, so the balance redistributes mass in latitude without adding any.
 // ----------------------------------------------------------------------------
+inline std::vector<double> InitVariables::balancedDensity(double rm,
+    const std::vector<double>& wbar, const std::vector<double>& tbar) const {
+    const int j_eq = (m.jm - 1) / 2;
+    const double C = m.use_coriolis ? m.get_coriolis_coeff() : 0.0;
+    std::vector<double> rbal(m.jm, 0.0);
+
+    auto integrand = [&](int j, double r_here){
+        const double the    = m.the.z[j];
+        const double sinthe = std::max(0.4, sin(the));      // same polar clamp as the RHS
+        const double cotthe = cos(the) / sinthe;
+        const double w      = wbar[j];
+        const double tt     = std::max(0.1, tbar[j]);
+        return (w * w * cotthe + C * cos(the) * w * rm) * (1.0 + r_here) / tt;
+    };
+
+    // Trapezoid out of the equator in both directions; the predictor step is
+    // needed because the integrand depends on r through r_c = 1 + r.
+    for(int j = j_eq; j < m.jm - 1; j++){
+        const double f0 = integrand(j, rbal[j]);
+        rbal[j+1] = rbal[j] + 0.5 * m.dthe * (f0 + integrand(j+1, rbal[j] + m.dthe * f0));
+    }
+    for(int j = j_eq; j > 0; j--){
+        const double f0 = integrand(j, rbal[j]);
+        rbal[j-1] = rbal[j] - 0.5 * m.dthe * (f0 + integrand(j-1, rbal[j] - m.dthe * f0));
+    }
+
+    double wsum = 0.0, num = 0.0;
+    for(int j = 0; j < m.jm; j++){
+        const double aw = sin(m.the.z[j]);
+        wsum += aw;
+        num  += aw * rbal[j];
+    }
+    const double mean = (wsum > 0.0) ? num / wsum : 0.0;
+    for(int j = 0; j < m.jm; j++) rbal[j] -= mean;
+    return rbal;
+}
+/*
+*
+*/
+inline void InitVariables::initVerticalBalance(){
+    if(!(m.use_vertical_balance && m.use_basic_circulation && m.use_balanced_state)) return;
+
+    const int im = m.im, jm = m.jm;
+    std::vector<double> rb(im*jm), tb(im*jm);
+    for(int i = 0; i < im; i++){
+        std::vector<double> wbar(jm, 0.0), tbar(jm, 0.0);
+        for(int j = 0; j < jm; j++){
+            for(int k = 0; k < m.km; k++) wbar[j] += m.w_atm.x[i][j][k];
+            wbar[j] /= (double)m.km;
+            // Start temperature from p = rho R T; the background has no longitude
+            // dependence, and unlike t it is the same on a resume.
+            tbar[j] = m.p_stat_bg.x[i][j][0] * 1e2 / (m.R_air * m.rho_bg.x[i][j][0])
+                      / (m.use_true_density ? m.t_0 : m.t_0 * m.t_0);
+            tb[i*jm + j] = tbar[j];
+        }
+        const std::vector<double> rbal = balancedDensity(m.rad.z[i], wbar, tbar);
+        for(int j = 0; j < jm; j++) rb[i*jm + j] = rbal[j];
+    }
+
+    auto ddr = [&](const std::vector<double>& f, int i, int j){
+        const int a = std::max(0, i-1), b = std::min(im-1, i+1);
+        return (f[b*jm + j] - f[a*jm + j]) / ((b - a) * m.dr);
+    };
+    auto ddthe = [&](const std::vector<double>& f, int i, int j){
+        const int a = std::max(0, j-1), b = std::min(jm-1, j+1);
+        return (f[i*jm + b] - f[i*jm + a]) / ((b - a) * m.dthe);
+    };
+    m.u_bal.assign(im*jm, 0.0);
+    m.u_bal_dr = m.u_bal_dthe = m.u_bal;
+    double max_f = 0.0;
+    for(int i = 0; i < im; i++)
+        for(int j = 0; j < jm; j++){
+            m.u_bal[i*jm + j] = tb[i*jm + j] / (1.0 + rb[i*jm + j]) * ddr(rb, i, j);
+            max_f = std::max(max_f, std::fabs(m.u_bal[i*jm + j]));
+        }
+    for(int i = 0; i < im; i++)
+        for(int j = 0; j < jm; j++){
+            m.u_bal_dr[i*jm + j]   = ddr(m.u_bal, i, j);
+            m.u_bal_dthe[i*jm + j] = ddthe(m.u_bal, i, j);
+        }
+    cout << "      vertical balance: max force = " << max_f << " (non-dim)" << endl;
+}
+/*
+*
+*/
 inline void InitVariables::initBalancedState(){
     cout << endl << "      ASTIM: initBalancedState begin ......................." << endl;
 
     auto begin = std::chrono::high_resolution_clock::now();
-
-    const int j_eq = (m.jm - 1) / 2;
-    const double C = m.use_coriolis
-        ? 2.0 * m.omega * m.r_earth / m.a_0 * m.coriolis_scale
-        : 0.0;
 
     double max_add = 0.0;
 
@@ -348,7 +437,7 @@ inline void InitVariables::initBalancedState(){
 
         // Zonal means: the balance is a zonally symmetric background property,
         // and w_atm varies with k only through the land mask.
-        std::vector<double> wbar(m.jm, 0.0), tbar(m.jm, 0.0), rbal(m.jm, 0.0);
+        std::vector<double> wbar(m.jm, 0.0), tbar(m.jm, 0.0);
         for(int j = 0; j < m.jm; j++){
             double ws = 0.0, ts = 0.0;
             for(int k = 0; k < m.km; k++){
@@ -359,36 +448,10 @@ inline void InitVariables::initBalancedState(){
             tbar[j] = ts / (double)m.km;
         }
 
-        auto integrand = [&](int j, double r_here){
-            const double the    = m.the.z[j];
-            const double sinthe = std::max(0.4, sin(the));      // same polar clamp as the RHS
-            const double cotthe = cos(the) / sinthe;
-            const double w      = wbar[j];
-            const double tt     = std::max(0.1, tbar[j]);
-            return (w * w * cotthe + C * cos(the) * w * rm) * (1.0 + r_here) / tt;
-        };
-
-        // Trapezoid out of the equator in both directions; the predictor step is
-        // needed because the integrand depends on r through r_c = 1 + r.
-        for(int j = j_eq; j < m.jm - 1; j++){
-            const double f0 = integrand(j, rbal[j]);
-            rbal[j+1] = rbal[j] + 0.5 * m.dthe * (f0 + integrand(j+1, rbal[j] + m.dthe * f0));
-        }
-        for(int j = j_eq; j > 0; j--){
-            const double f0 = integrand(j, rbal[j]);
-            rbal[j-1] = rbal[j] - 0.5 * m.dthe * (f0 + integrand(j-1, rbal[j] - m.dthe * f0));
-        }
-
-        double wsum = 0.0, num = 0.0;
-        for(int j = 0; j < m.jm; j++){
-            const double aw = sin(m.the.z[j]);
-            wsum += aw;
-            num  += aw * rbal[j];
-        }
-        const double mean = (wsum > 0.0) ? num / wsum : 0.0;
+        const std::vector<double> rbal = balancedDensity(rm, wbar, tbar);
 
         for(int j = 0; j < m.jm; j++){
-            const double add = rbal[j] - mean;
+            const double add = rbal[j];
             if(std::fabs(add) > max_add) max_add = std::fabs(add);
             for(int k = 0; k < m.km; k++){
                 m.r.x[i][j][k]  += add;
@@ -426,6 +489,7 @@ inline void InitVariables::initVelocity(){
            dtdt = 0.0, drdt   = 0.0, dcdt   = 0.0,
            dudt = 0.0, dvdt   = 0.0, dwdt   = 0.0;
     double r_c = 0.0;
+    const bool vertical_balance = !m.u_bal.empty();
 
     auto begin = std::chrono::high_resolution_clock::now();
 
@@ -484,6 +548,7 @@ inline void InitVariables::initVelocity(){
                         + (m.r.x[i+1][j][k] - m.r.x[i-1][j][k]) / dr2
                         * m.t.x[i][j][k] / r_c);
 //                        * a2/r_c);
+                    if(vertical_balance) a += m.dt * m.u_bal[i*m.jm + j];
 
                     b = m.v.x[i][j][k] - m.dt * (m.u.x[i][j][k] / dr2
                         * (m.v.x[i+1][j][k] - m.v.x[i-1][j][k])
@@ -600,6 +665,7 @@ inline void InitVariables::initVelocity(){
                            + (m.v.x[i][j][k] * m.v.x[i][j][k] + m.w.x[i][j][k]
                            * m.w.x[i][j][k]) / rm
                            - m.t.x[i][j][k] / r_c * drdr;
+                    if(vertical_balance) dudt += m.u_bal[i*m.jm + j];
                     dvdt = - m.u.x[i][j][k] * dvdr - m.v.x[i][j][k] * dvdthe / rm
                            - m.w.x[i][j][k] * dvdphi / rmsinthe
                            - (m.u.x[i][j][k] * m.v.x[i][j][k] - m.w.x[i][j][k]

@@ -69,6 +69,13 @@ public:
     double time, time_step, space_step;
 
     // Uniform-grid layer height in metres (i = 0 at the surface, i = im-1 at L_atm).
+    // Non-dimensional 2*Omega*L/a_0. On the Earth-sized grid (use_earth_radius)
+    // L is L_atm, the length scale of the equations; the original small planet
+    // used r_earth instead so that rotation acted at all.
+    double get_coriolis_coeff() const {
+        return 2.0 * omega * (use_earth_radius ? L_atm : r_earth) / a_0 * coriolis_scale;
+    }
+
     double get_layer_height(int i) const {
         if(i < 0 || i > im - 1) return -1.0;
         return (double)i * L_atm / (double)(im - 1);
@@ -217,6 +224,10 @@ private:
 
     // Tropopause layer index per latitude j; populated by init_tropopause_layers().
     std::vector<int> tropopause_layers;
+
+    // Constant vertical force that holds the balanced start density, and its
+    // space derivatives, [i*jm + j]. Filled by InitVariables::initVerticalBalance.
+    std::vector<double> u_bal, u_bal_dr, u_bal_dthe;
 };
 
 #endif

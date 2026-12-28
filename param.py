@@ -86,6 +86,13 @@ def main():
 # The direct pressure force in the wind equations always had the right sign.
 # use_correct_pressure_sign = true uses the sign of the first-order equations.
 
+# The radius ran from 1.0 to 2.0 in units of L_atm, i.e. the ground lay 20 km from
+# the centre and one degree was 349 m (ASTIM-METRIC). use_earth_radius = true puts
+# the ground at r_earth/L_atm = 318.55, so one degree is 111 km, and scales the
+# Coriolis coefficient with L_atm, the length the equations are scaled with.
+
+            ('use_earth_radius', 'ground at r_earth from the centre, Coriolis scaled with L_atm (false = original, ground 20 km from the centre, Coriolis scaled with r_earth)', 'bool', False),
+
             ('use_correct_pressure_sign', 'pressure part of the acceleration derivatives (density equation, wind advection) with the sign of the momentum equations (false = original, opposite sign)', 'bool', True),
 
 # Two gaps left in the density equation after that (ASTIM-RGAP). The Coriolis
@@ -96,6 +103,13 @@ def main():
 
             ('use_coriolis_derivatives', 'include the Coriolis force in the acceleration derivatives (density equation, wind advection); needs use_coriolis (false = original, left out)', 'bool', False),
             ('use_full_density_rate', 'start value of the density rate with the divergence times 1 + r (false = original, times r)', 'bool', False),
+
+# The balanced start density varies with height, but the vertical equation has no
+# gravity or buoyancy term to hold that pressure force, so the zonal-mean vertical
+# wind grew steadily (ASTIM-CELLS). use_vertical_balance = true adds the constant
+# opposite force. It needs use_balanced_state and use_correct_pressure_sign.
+
+            ('use_vertical_balance', 'hold the vertical pressure force of the balanced start density by a constant opposite force (false = original, not held)', 'bool', False),
 
 # Shapiro wiggle-damping. ATOM_Precipitation (1e59daa) identified the RADIAL
 # Shapiro pass on u/v/w as the dominant jet-momentum sink - the jet's vertical
