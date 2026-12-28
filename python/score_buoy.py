@@ -8,9 +8,9 @@ def background(T0,z):
     zz=np.linspace(0,L,4001); T=np.interp(zz,zg,T0); f=g/(c*T); lp=-np.concatenate([[0],np.cumsum((f[1:]+f[:-1])/2*np.diff(zz))]); T=np.interp(z,zg,T0)
     p=c*np.exp(np.interp(z,zz,lp)); return p/(c*T),p,T
 def column(times,T0,amp,kind,dz=50.):
-    """True density, gravity, closed ground, open lid; kind 'shock' (compressed) or 'warm' (normal pressure)."""
+    """True density, gravity, closed ground, open lid; kind 'shock' (compressed), 'warm' (normal pressure) or 'hot' (normal density)."""
     z=np.arange(dz/2,L,dz); rb,pb,T=background(T0,z); x=amp*np.exp(-np.log(2)/9*((z-2000)/500)**2/.5)
-    rho,p=(rb*(1+x)**2.5,pb*(1+x)**3.5) if kind=='shock' else (rb/(1+x),pb*1.)
+    rho,p={'shock':(rb*(1+x)**2.5,pb*(1+x)**3.5),'warm':(rb/(1+x),pb*1.),'hot':(rb*1.,pb*(1+x))}[kind]
     U=np.stack([rho,0*rho,p/(kap-1)]); t=0; out={}
     prim=lambda U:np.stack([U[0],U[1]/U[0],(kap-1)*(U[2]-.5*U[1]**2/U[0])])
     def rhs(U,b=None):
