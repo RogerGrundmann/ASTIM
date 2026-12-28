@@ -272,6 +272,24 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.use_impact = <bool> value
     
+    property pulse_strength:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.pulse_strength
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.pulse_strength = <double> value
+    
+    property pulse_type:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.pulse_type
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.pulse_type = <int> value
+    
     property use_basic_circulation:
         def __get__(Impact self):
             self._check_alive()
@@ -316,6 +334,33 @@ cdef class Impact:
         def __set__(Impact self, value):
             self._check_alive()
             self._thisptr.use_continuity_rate = <bool> value
+    
+    property continuity_interval:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.continuity_interval
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.continuity_interval = <int> value
+    
+    property use_thermal_pressure:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_thermal_pressure
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_thermal_pressure = <bool> value
+    
+    property rate_limit:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.rate_limit
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.rate_limit = <double> value
     
     property use_coriolis_derivatives:
         def __get__(Impact self):

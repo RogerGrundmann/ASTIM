@@ -49,6 +49,14 @@ def main():
 
             ('use_impact', 'start with the impact pulse and its dust (false = background flow only)', 'bool', True),
 
+# Pulse for tests (ASTIM-HEAT): pulse_type 0 = original, density and temperature raised
+# together as in a sound wave, pulse_strength 1000 = peak density over background.
+# 1 = warm air at normal density, 2 = warm air at normal pressure: pulse_strength is
+# then the peak temperature excess as a share of the temperature, e.g. 0.02.
+
+            ('pulse_strength', 'peak of the start pulse (type 0: density over background, 1 and 2: relative temperature excess)', 'double', 1000.0),
+            ('pulse_type', 'start pulse: 0 = original compression, 1 = warm air at normal density, 2 = warm air at normal pressure', 'int', 0),
+
 # Steady atmospheric circulation as a base velocity field. When true, the
 # Hadley/Ferrel/polar cell profile from VelocityInitializer is laid down before
 # the impact disturbance, so the density bump is advected by the basic flow.
@@ -107,6 +115,18 @@ def main():
 # of mass) after every smoothing pass, i.e. every damp_interval steps.
 
             ('use_continuity_rate', 'set the stored density rate back to the one implied by the wind after every smoothing pass (false = original, never)', 'bool', False),
+            ('continuity_interval', 'with use_continuity_rate: reset every N time steps (0 = after every smoothing pass)', 'int', 0),
+
+# The pressure force t/r_c*grad(r) is that of a sound wave, whose warming it contains
+# through the sound speed. Air that is hot for another reason (the impact) exerts no
+# force. use_thermal_pressure = true uses (1/kappa)*(t/r_c*grad(r) + grad(t)) for the
+# deviation from the balanced start state (ASTIM-HEAT); it needs use_vertical_balance.
+# Smoothing and the boundary conditions for t (and smoothing for r) then act on that
+# deviation too. Until expansion cooling is added, sound is slower by sqrt(kappa).
+# rate_limit is the limiter's bound for all stored rates; hot air needs far more than 1.
+
+            ('use_thermal_pressure', 'pressure force of the ideal gas, with the temperature gradient, for the deviation from the balanced start state (false = original, density gradient only)', 'bool', False),
+            ('rate_limit', 'bound of the limiter for the stored rates zt, zr, zu, zv, zw, zc (non-dim)', 'double', 1.0),
 
 # Two gaps left in the density equation after that (ASTIM-RGAP). The Coriolis
 # force acts in the wind equations but was left out of the same space derivatives,
@@ -207,7 +227,7 @@ def main():
 # steps, so with a larger dt it acts less often per second: keep dt*damp_interval.
 
             ('dt', 'time step in units of L_atm/a_0, 0.001 = 0.0606 s', 'double', 0.001),
-            ('damp_interval', 'smooth all fields every N time steps', 'int', 10),
+            ('damp_interval', 'smooth all fields every N time steps (0 = never)', 'int', 10),
 
             ('n_print_max', 'number of time steps before printing results', 'int', 20),
             ('panorama_max', 'number of time steps before printing panorama', 'int', 100),

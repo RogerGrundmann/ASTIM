@@ -76,6 +76,9 @@ inline void BC_Imp::bcRadius()
                 Array& F = *outer[f];
                 F.x[im-1][j][k] = c43 * F.x[im-2][j][k] - c13 * F.x[im-3][j][k];
             }
+            if(!m.t_ref.empty())
+                m.t.x[im-1][j][k] += m.t_ref[(im-1)*jm + j]
+                    - (c43 * m.t_ref[(im-2)*jm + j] - c13 * m.t_ref[(im-3)*jm + j]);
             // Zero gradient of the deviation from the balanced density.
             if(!m.r_bal.empty())
                 m.r.x[im-1][j][k] += m.r_bal[(im-1)*jm + j]
@@ -274,7 +277,17 @@ inline void BC_Imp::bcMountInterior(){
 
                 if(m.h.x[i][j][k] == 1.0){
 
-                    m.t.x[i][j][k] = m.t.x[0][j][k];
+                    if(m.t_ref.empty())
+                        m.t.x[i][j][k] = m.t.x[0][j][k];
+                    else {
+                        // Rock next to air keeps the value the reflection gave it;
+                        // deeper rock has the background temperature of its height.
+                        const bool air =
+                               (i < im-1 && m.h.x[i+1][j][k] == 0.0) || (i > 0 && m.h.x[i-1][j][k] == 0.0)
+                            || (j < jm-1 && m.h.x[i][j+1][k] == 0.0) || (j > 0 && m.h.x[i][j-1][k] == 0.0)
+                            || (k < km-1 && m.h.x[i][j][k+1] == 0.0) || (k > 0 && m.h.x[i][j][k-1] == 0.0);
+                        if(!air) m.t.x[i][j][k] = m.t_ref[i*jm + j];
+                    }
                     m.c.x[i][j][k] = 0.0;                               // no dust inside rock; matches initDust, prevents stencil leak in RK_RHS
                     m.p.x[i][j][k] = 1.0;
 
@@ -393,10 +406,15 @@ inline void BC_Imp::bcMountReflection()
                         double*** x = scalars[s]->x;
                         x[i][j][k] = c43 * x[fi][fj][fk] - c13 * x[gi][gj][gk];
                     }
+                    if(!m.t_ref.empty())
+                        m.t.x[i][j][k] += m.t_ref[i*jm + j]
+                            - (c43 * m.t_ref[fi*jm + fj] - c13 * m.t_ref[gi*jm + gj]);
                 } else {
                     for (int s = 0; s < ns; s++) {
                         scalars[s]->x[i][j][k] = scalars[s]->x[fi][fj][fk];
                     }
+                    if(!m.t_ref.empty())
+                        m.t.x[i][j][k] += m.t_ref[i*jm + j] - m.t_ref[fi*jm + fj];
                 }
 
                 // Velocity: mirror across the surface plane (reverse the n̂ component).
@@ -436,6 +454,9 @@ inline void BC_Imp::bcMountCorners(){
                     &&(m.h.x[i][j+1][k] == 0.0)){                       // sea surface/air
 
                     m.t.x[i][j][k] = (m.t.x[i+1][j][k] + m.t.x[i][j+1][k])/2.0;
+                    if(!m.t_ref.empty())
+                        m.t.x[i][j][k] += m.t_ref[i*jm + j]
+                            - 0.5 * (m.t_ref[(i+1)*jm + j] + m.t_ref[i*jm + j+1]);
                     m.r.x[i][j][k] = (m.r.x[i+1][j][k] + m.r.x[i][j+1][k])/2.0;
                     if(!m.r_bal.empty())
                         m.r.x[i][j][k] += m.r_bal[i*jm + j]
@@ -460,6 +481,9 @@ inline void BC_Imp::bcMountCorners(){
                     &&(m.h.x[i][j-1][k] == 0.0)){                       // sea surface/air
 
                     m.t.x[i][j][k] = (m.t.x[i+1][j][k] + m.t.x[i][j-1][k])/2.0;
+                    if(!m.t_ref.empty())
+                        m.t.x[i][j][k] += m.t_ref[i*jm + j]
+                            - 0.5 * (m.t_ref[(i+1)*jm + j] + m.t_ref[i*jm + j-1]);
                     m.r.x[i][j][k] = (m.r.x[i+1][j][k] + m.r.x[i][j-1][k])/2.0;
                     if(!m.r_bal.empty())
                         m.r.x[i][j][k] += m.r_bal[i*jm + j]
@@ -484,6 +508,9 @@ inline void BC_Imp::bcMountCorners(){
                     &&(m.h.x[i][j][k+1] == 0.0)){                       // sea surface/air
 
                     m.t.x[i][j][k] = (m.t.x[i+1][j][k] + m.t.x[i][j][k+1])/2.0;
+                    if(!m.t_ref.empty())
+                        m.t.x[i][j][k] += m.t_ref[i*jm + j]
+                            - 0.5 * (m.t_ref[(i+1)*jm + j] + m.t_ref[i*jm + j]);
                     m.r.x[i][j][k] = (m.r.x[i+1][j][k] + m.r.x[i][j][k+1])/2.0;
                     if(!m.r_bal.empty())
                         m.r.x[i][j][k] += m.r_bal[i*jm + j]
@@ -508,6 +535,9 @@ inline void BC_Imp::bcMountCorners(){
                     &&(m.h.x[i][j][k-1] == 0.0)){                       // sea surface/air
 
                     m.t.x[i][j][k] = (m.t.x[i+1][j][k] + m.t.x[i][j][k-1])/2.0;
+                    if(!m.t_ref.empty())
+                        m.t.x[i][j][k] += m.t_ref[i*jm + j]
+                            - 0.5 * (m.t_ref[(i+1)*jm + j] + m.t_ref[i*jm + j]);
                     m.r.x[i][j][k] = (m.r.x[i+1][j][k] + m.r.x[i][j][k-1])/2.0;
                     if(!m.r_bal.empty())
                         m.r.x[i][j][k] += m.r_bal[i*jm + j]

@@ -232,6 +232,12 @@ private:
     std::vector<double> u_bal, u_bal_dr, u_bal_dthe;
     // The balanced density itself, [i*jm + j]; empty unless use_balanced_boundary.
     std::vector<double> r_bal;
+    // Balanced start state (density change, temperature), [i*jm + j]; empty unless
+    // use_thermal_pressure.
+    std::vector<double> r_ref, t_ref;
+    // Extra force of use_thermal_pressure at an interior cell (start rates only;
+    // the solver uses its derivatives).
+    void thermalForce(int i, int j, int k, double& fr, double& fthe, double& fphi);
 };
 
 #endif

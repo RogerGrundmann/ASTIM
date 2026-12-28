@@ -142,7 +142,7 @@ inline void InitVariables::initDisturbance(){
 //    int ir = 0;                                                         // center above the surface
     int ir = 4;                                                         // center above the surface
 
-    double eps_disturb = m.use_impact ? 1000.0 : 0.0;                   // initial pulse amplitude increases density and velocities at location
+    double eps_disturb = m.use_impact ? m.pulse_strength : 0.0;                   // initial pulse amplitude increases density and velocities at location
 //    double eps_disturb = 100.0;                                         // initial pulse amplitude increases density and velocities at location
 
     double b = 3.0;                                                     //  increases density, decreases velocities, s_0 = 3 * sqrt(0.1)/b (originally))
@@ -151,6 +151,15 @@ inline void InitVariables::initDisturbance(){
                                                                         // center remains at location, velocities increase, s_0 = 3 * sqrt(0.1)/b (originally))
 
     const double gamma_m1 = m.kappa - 1.0;
+
+    std::vector<double> t_start;                                        // temperature before the pulse
+    if(m.pulse_type > 0){
+        t_start.resize((size_t)m.im * m.jm * m.km);
+        for(int i = 0; i < m.im; i++)
+            for(int j = 0; j < m.jm; j++)
+                for(int k = 0; k < m.km; k++)
+                    t_start[(i*m.jm + j)*m.km + k] = m.t.x[i][j][k];
+    }
 
     // eps_disturb was chosen on a background that is t_0 times too small. With
     // the true density the pulse is scaled by 1/t_0, so that r, t and p of the
@@ -186,6 +195,25 @@ inline void InitVariables::initDisturbance(){
                     * (m.t.x[i][j][k] * m.t_0);
             }
         }
+    }
+
+    // Weak warm pulses for tests: same shape, density at its normal value (1) or
+    // lowered so that (1 + r)*t is unchanged (2). initBalancedState adds r_bal.
+    if(m.pulse_type > 0){
+        #pragma omp parallel for collapse(3)
+        for(int i = 0; i < m.im; i++)
+            for(int j = 0; j < m.jm; j++)
+                for(int k = 0; k < m.km; k++){
+                    const double e = eps_disturb * exp(- alfa * (double)((i-ir) * (i-ir)
+                        + (j-m.jr) * (j-m.jr) + (k-m.kr) * (k-m.kr))/s_0);
+                    const double r_b = m.r_bal.empty() ? 0.0 : m.r_bal[i*m.jm + j];
+                    m.t.x[i][j][k] = t_start[(i*m.jm + j)*m.km + k] * (1.0 + e);
+                    m.r.x[i][j][k] = (m.pulse_type == 2) ? - (1.0 + r_b) * e / (1.0 + e) : 0.0;
+                    m.tn.x[i][j][k] = m.t.x[i][j][k];
+                    m.rn.x[i][j][k] = m.r.x[i][j][k];
+                    m.p.x[i][j][k] = 1.0e-6 * (m.r.x[i][j][k] * m.r_0) * m.R_air
+                        * (m.t.x[i][j][k] * m.t_0);
+                }
     }
 
     auto end = std::chrono::high_resolution_clock::now();
@@ -407,6 +435,7 @@ inline void InitVariables::initVerticalBalance(){
         return (f[i*jm + b] - f[i*jm + a]) / ((b - a) * m.dthe);
     };
     if(m.use_balanced_boundary) m.r_bal = rb;
+    if(m.use_thermal_pressure){ m.r_ref = rb; m.t_ref = tb; }
     m.u_bal.assign(im*jm, 0.0);
     m.u_bal_dr = m.u_bal_dthe = m.u_bal;
     double max_f = 0.0;
@@ -596,6 +625,12 @@ inline void InitVariables::initVelocity(){
                     // fresh copy every iteration on top of the one a already
                     // carried, so with iter_max = 10 the initial wind came out
                     // at 11x the prescribed profile.
+                    if(!m.t_ref.empty()){
+                        double f_r = 0.0, f_the = 0.0, f_phi = 0.0;
+                        m.thermalForce(i, j, k, f_r, f_the, f_phi);
+                        a += dt_start * f_r;  b += dt_start * f_the;  cc += dt_start * f_phi;
+                    }
+
                     m.u.x[i][j][k] = a;
                     m.v.x[i][j][k] = b;
                     m.w.x[i][j][k] = cc;
@@ -680,6 +715,12 @@ inline void InitVariables::initVelocity(){
                            - (m.w.x[i][j][k] * m.u.x[i][j][k] + m.v.x[i][j][k]
                            * m.w.x[i][j][k] * cotthe)/rm
                            - m.t.x[i][j][k] / r_c * drdphi / rmsinthe;
+
+                    if(!m.t_ref.empty()){
+                        double f_r = 0.0, f_the = 0.0, f_phi = 0.0;
+                        m.thermalForce(i, j, k, f_r, f_the, f_phi);
+                        dudt += f_r;  dvdt += f_the;  dwdt += f_phi;
+                    }
 
                     m.zt.x[i][j][k] = dtdt;
                     m.zr.x[i][j][k] = drdt;

@@ -434,6 +434,47 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
         d2wdphidt -= dtdphi * fr_phi;
     }
 
+    // Extra force of use_thermal_pressure, X = A*grad(r') - g*grad(t') with
+    // A = (1-g)*t/r_c, g = 1/kappa, r' = r - r_ref, t' = t - t_ref (see
+    // cImpactModel::thermalForce): its space derivatives, and xt_* = dX/dt.
+    double xt_r = 0.0, xt_the = 0.0, xt_phi = 0.0;
+    if(!m.t_ref.empty()){
+        const int jm = m.jm;
+        const std::vector<double>& Rr = m.r_ref;
+        const std::vector<double>& Tr = m.t_ref;
+        const int c0 = i*jm + j;
+        auto d1r  = [&](const std::vector<double>& f){ return (f[c0+jm] - f[c0-jm])/(2.0*dr); };
+        auto d1t  = [&](const std::vector<double>& f){ return (f[c0+1] - f[c0-1])/(2.0*dthe); };
+        auto d2r  = [&](const std::vector<double>& f){ return (f[c0+jm] - 2.0*f[c0] + f[c0-jm])/dr2; };
+        auto d2t  = [&](const std::vector<double>& f){ return (f[c0+1] - 2.0*f[c0] + f[c0-1])/dthe2; };
+        auto d2rt = [&](const std::vector<double>& f){
+            return (f[c0+jm+1] + f[c0-jm-1] - f[c0+jm-1] - f[c0-jm+1])/(4.0*dr*dthe); };
+        const double g = 1.0/m.kappa, A = (1.0 - g)*a2/r_c;
+        // grad(A) and dA/dt
+        const double A_r   = (1.0 - g)*(dtdr   - a2*drdr/r_c)/r_c;
+        const double A_the = (1.0 - g)*(dtdthe - a2*drdthe/r_c)/r_c;
+        const double A_phi = (1.0 - g)*(dtdphi - a2*drdphi/r_c)/r_c;
+        const double A_t   = (1.0 - g)*(m.zt.x[i][j][k] - a2*m.zr.x[i][j][k]/r_c)/r_c;
+        // first and second derivatives of r' and t'
+        const double r1 = drdr - d1r(Rr), r2 = drdthe - d1t(Rr), r3 = drdphi;
+        const double t2 = dtdthe - d1t(Tr), t3 = dtdphi;
+        const double r11 = d2rdr2 - d2r(Rr), r12 = d2rdrdthe - d2rt(Rr), r22 = d2rdthe2 - d2t(Rr);
+        const double t11 = d2tdr2 - d2r(Tr), t12 = d2tdrdthe - d2rt(Tr), t22 = d2tdthe2 - d2t(Tr);
+        const double X_the = (A*r2 - g*t2)/rm, X_phi = (A*r3 - g*t3)/rmsinthe;
+        d2udrdt   += A_r  *r1 + A*r11 - g*t11;
+        d2udthedt += A_the*r1 + A*r12 - g*t12;
+        d2udphidt += A_phi*r1 + A*d2rdrdphi - g*d2tdrdphi;
+        d2vdrdt   += (A_r  *r2 + A*r12 - g*t12)/rm - X_the/rm;
+        d2vdthedt += (A_the*r2 + A*r22 - g*t22)/rm;
+        d2vdphidt += (A_phi*r2 + A*d2rdthedphi - g*d2tdthedphi)/rm;
+        d2wdrdt   += (A_r  *r3 + A*d2rdrdphi - g*d2tdrdphi)/rmsinthe - X_phi/rm;
+        d2wdthedt += (A_the*r3 + A*d2rdthedphi - g*d2tdthedphi)/rmsinthe - X_phi*cotthe;
+        d2wdphidt += (A_phi*r3 + A*d2rdphi2 - g*d2tdphi2)/rmsinthe;
+        xt_r   =  A_t*r1 + A*d2rdrdt   - g*d2tdrdt;
+        xt_the = (A_t*r2 + A*d2rdthedt - g*d2tdthedt)/rm;
+        xt_phi = (A_t*r3 + A*d2rdphidt - g*d2tdphidt)/rmsinthe;
+    }
+
     // Space derivatives of the constant force that holds the balanced start
     // density. It has no time derivative, so fu itself is not changed.
     if(!m.u_bal.empty()){
@@ -600,6 +641,12 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
         m.fu.x[i][j][k] += dtdt * drdr/r_c;
         m.fv.x[i][j][k] += dtdt * drdthe/(r_c * rm);
         m.fw.x[i][j][k] += dtdt * drdphi/(r_c * rmsinthe);
+    }
+
+    if(!m.t_ref.empty()){
+        m.fu.x[i][j][k] -= xt_r;
+        m.fv.x[i][j][k] -= xt_the;
+        m.fw.x[i][j][k] -= xt_phi;
     }
 
     m.fc.x[i][j][k] =

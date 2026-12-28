@@ -21,11 +21,16 @@
         <jr>75</jr>  <!-- lateral center position of density disturbance (int) -->
         <kr>275</kr>  <!-- longitudinal center position of density disturbance (int) -->
         <use_impact>true</use_impact>  <!-- start with the impact pulse and its dust (false = background flow only) (bool) -->
+        <pulse_strength>1000.0</pulse_strength>  <!-- peak of the start pulse (type 0: density over background, 1 and 2: relative temperature excess) (double) -->
+        <pulse_type>0</pulse_type>  <!-- start pulse: 0 = original compression, 1 = warm air at normal density, 2 = warm air at normal pressure (int) -->
         <use_basic_circulation>true</use_basic_circulation>  <!-- lay down a steady Hadley/Ferrel/polar cell velocity field as base flow (bool) -->
         <use_earth_radius>false</use_earth_radius>  <!-- ground at r_earth from the centre, Coriolis scaled with L_atm (false = original, ground 20 km from the centre, Coriolis scaled with r_earth) (bool) -->
         <use_correct_pressure_sign>true</use_correct_pressure_sign>  <!-- pressure part of the acceleration derivatives (density equation, wind advection) with the sign of the momentum equations (false = original, opposite sign) (bool) -->
         <use_temperature_gradient>false</use_temperature_gradient>  <!-- include the change of temperature in the derivatives of the pressure force (false = original, temperature taken as constant); needs use_correct_pressure_sign (bool) -->
         <use_continuity_rate>false</use_continuity_rate>  <!-- set the stored density rate back to the one implied by the wind after every smoothing pass (false = original, never) (bool) -->
+        <continuity_interval>0</continuity_interval>  <!-- with use_continuity_rate: reset every N time steps (0 = after every smoothing pass) (int) -->
+        <use_thermal_pressure>false</use_thermal_pressure>  <!-- pressure force of the ideal gas, with the temperature gradient, for the deviation from the balanced start state (false = original, density gradient only) (bool) -->
+        <rate_limit>1.0</rate_limit>  <!-- bound of the limiter for the stored rates zt, zr, zu, zv, zw, zc (non-dim) (double) -->
         <use_coriolis_derivatives>false</use_coriolis_derivatives>  <!-- include the Coriolis force in the acceleration derivatives (density equation, wind advection); needs use_coriolis (false = original, left out) (bool) -->
         <use_full_density_rate>false</use_full_density_rate>  <!-- start value of the density rate with the divergence times 1 + r (false = original, times r) (bool) -->
         <use_vertical_balance>false</use_vertical_balance>  <!-- hold the vertical pressure force of the balanced start density by a constant opposite force (false = original, not held) (bool) -->
@@ -47,7 +52,7 @@
         <nm>200</nm>  <!-- max number of time steps per run (int) -->
         <nm_last>100</nm_last>  <!-- absolute step count from previous run (0 = fresh start) (int) -->
         <dt>0.001</dt>  <!-- time step in units of L_atm/a_0, 0.001 = 0.0606 s (double) -->
-        <damp_interval>10</damp_interval>  <!-- smooth all fields every N time steps (int) -->
+        <damp_interval>10</damp_interval>  <!-- smooth all fields every N time steps (0 = never) (int) -->
         <n_print_max>20</n_print_max>  <!-- number of time steps before printing results (int) -->
         <panorama_max>100</panorama_max>  <!-- number of time steps before printing panorama (int) -->
         <transfer_binary>true</transfer_binary>  <!-- write restart files as binary .bin instead of ASCII .transfer (bool) -->

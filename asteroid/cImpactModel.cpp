@@ -164,16 +164,34 @@ void cImpactModel::Run(){
             damp_wiggles(f, nullptr, true, false, false, 0.5 * shapiro_radial_velocity);
     };
 
+    // Smoothing of t and r. With use_thermal_pressure it acts on the deviation from
+    // the balanced start state: smoothing the state itself would leave a force.
+    auto damp_deviation = [&](Array& f, const std::vector<double>& ref){
+        auto shift = [&](double sign){
+            if(ref.empty()) return;
+            #pragma omp parallel for collapse(2) schedule(static)
+            for(int i = 0; i < im; i++)
+                for(int j = 0; j < jm; j++)
+                    for(int k = 0; k < km; k++)
+                        f.x[i][j][k] += sign * ref[i*jm + j];
+        };
+        shift(-1.0);
+        damp_wiggles(f, nullptr, true, true, true);
+        shift(1.0);
+    };
+
     if(nm_last == 0){
         InitVariables iv(*this);
 
         iv.initTemperatureData();
         iv.initVerticalBalance();
-        damp_wiggles(t,   nullptr, true, true, true);
+        damp_deviation(t, t_ref);
 
         iv.initDisturbance();
-        damp_wiggles(t,   nullptr, true, true, true);
-        damp_wiggles(r,   nullptr, true, true, true);
+        if(pulse_type == 0){                                            // the test pulses are smooth and must keep their balance
+            damp_deviation(t, t_ref);
+            damp_wiggles(r,   nullptr, true, true, true);
+        }
 
         iv.initDust();
         damp_wiggles(c,   nullptr, true, true, true);
@@ -246,9 +264,10 @@ void cImpactModel::Run(){
         // accumulate near the CFL ceiling without changing physical wave speed.
         // Tune damp_interval down (more aggressive) if running near dt = CFL_max.
         // damp_interval = 15 at dt = 0.001 caused explosions.
-        if((damp_interval > 0) && (n % damp_interval == 0)){
-            damp_wiggles(t,  nullptr, true, true, true);
-            damp_wiggles(r,  nullptr, true, true, true);
+        const bool smooth_now = (damp_interval > 0) && (n % damp_interval == 0);
+        if(smooth_now){
+            damp_deviation(t, t_ref);
+            damp_deviation(r, r_ref);
             damp_wiggles(c,  nullptr, true, true, true);
             damp_velocity(u);
             damp_velocity(v);
@@ -264,9 +283,10 @@ void cImpactModel::Run(){
             damp_velocity(zu);
             damp_velocity(zv);
             damp_velocity(zw);
-
-            if(use_continuity_rate) resetDensityRate();
         }
+
+        if(use_continuity_rate && (continuity_interval > 0
+            ? n % continuity_interval == 0 : smooth_now)) resetDensityRate();
 
         // Hold the prescribed Hadley/Ferrel/polar cells against their natural
         // collapse by relaxing the zonal-mean meridional flow toward them. Runs
@@ -710,6 +730,22 @@ void cImpactModel::MachNumber(){
 /*
 *
 */
+void cImpactModel::thermalForce(int i, int j, int k, double& fr, double& fthe, double& fphi){
+    // New force minus the original -t/r_c*grad(r), for r' = r - r_ref, t' = t - t_ref:
+    //   (1 - 1/kappa) * t/r_c * grad(r') - (1/kappa) * grad(t')
+    const double g   = 1.0 / kappa;
+    const double A   = (1.0 - g) * t.x[i][j][k] / (1.0 + r.x[i][j][k]);
+    const double rm  = rad.z[i];
+    const double rms = rm * std::max(0.4, sin(the.z[j]));
+    auto R = [&](int a, int b, int c){ return r.x[a][b][c] - r_ref[a*jm + b]; };
+    auto T = [&](int a, int b, int c){ return t.x[a][b][c] - t_ref[a*jm + b]; };
+    fr   = (A * (R(i+1,j,k) - R(i-1,j,k)) - g * (T(i+1,j,k) - T(i-1,j,k))) / (2.0 * dr);
+    fthe = (A * (R(i,j+1,k) - R(i,j-1,k)) - g * (T(i,j+1,k) - T(i,j-1,k))) / (2.0 * dthe * rm);
+    fphi = (A * (R(i,j,k+1) - R(i,j,k-1)) - g * (T(i,j,k+1) - T(i,j,k-1))) / (2.0 * dphi * rms);
+}
+/*
+*
+*/
 void cImpactModel::resetDensityRate(){
     // dr/dt = - (1 + r) div(V) - V * grad(r), with the solver's metric and clamp.
     #pragma omp parallel for collapse(2) schedule(static)
@@ -764,7 +800,7 @@ void cImpactModel::ValueLimitationImp(){
     // Time-derivative shadows: separate, tighter cap. These are dq/dt (rates),
     // not velocities, and the zr/zt → ft/fr → zr/zt chain through the RK
     // forcings can blow them up well before the primary fields hit V_CAP.
-    constexpr double Z_CAP  = 1.0;
+    const double Z_CAP  = rate_limit;
 
     auto sanitize = [](double v, double fallback){
         return std::isfinite(v) ? v : fallback;

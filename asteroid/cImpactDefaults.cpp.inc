@@ -27,11 +27,16 @@ void cImpactModel::SetDefaultConfig() {
   jr = 75;
   kr = 275;
   use_impact = true;
+  pulse_strength = 1000.0;
+  pulse_type = 0;
   use_basic_circulation = true;
   use_earth_radius = false;
   use_correct_pressure_sign = true;
   use_temperature_gradient = false;
   use_continuity_rate = false;
+  continuity_interval = 0;
+  use_thermal_pressure = false;
+  rate_limit = 1.0;
   use_coriolis_derivatives = false;
   use_full_density_rate = false;
   use_vertical_balance = false;
