@@ -389,6 +389,15 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.use_shock_solver = <bool> value
     
+    property use_buoyancy:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_buoyancy
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_buoyancy = <bool> value
+    
     property use_coriolis_derivatives:
         def __get__(Impact self):
             self._check_alive()

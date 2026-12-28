@@ -148,9 +148,15 @@ def main():
 # Coriolis force, and holds the balanced start state exactly, so the switches of the
 # wave solver, the smoothing and the cell relaxation have no effect with it. It needs
 # use_vertical_balance, use_basic_circulation, use_balanced_state and nm_last = 0. Not
-# yet included: buoyancy and the movement of the dust.
+# yet included: the movement of the dust.
 
             ('use_shock_solver', 'solve with finite volumes that conserve mass, momentum and energy, for strong waves (false = original wave solver)', 'bool', False),
+
+# With use_buoyancy = true the finite volumes hold the true mass of the air, background
+# density times 1 + r. Gravity then acts against the balanced start state: air that is
+# lighter than its surroundings is pushed up, and waves grow in the thin upper air.
+
+            ('use_buoyancy', 'with use_shock_solver: true air density at every height, light air is pushed up (false = density relative to the background, no buoyancy)', 'bool', False),
 
 # Two gaps left in the density equation after that (ASTIM-RGAP). The Coriolis
 # force acts in the wind equations but was left out of the same space derivatives,

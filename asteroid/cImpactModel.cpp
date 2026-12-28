@@ -224,6 +224,18 @@ void cImpactModel::Run(){
 
     MachNumber();
 
+    // The finite volumes have their own walls. They read the start state here, because
+    // the mountain boundary conditions below overwrite the pulse in air next to land.
+    std::unique_ptr<ShockSolver> shock;
+    if(use_shock_solver){
+        if(r_ref.empty() || nm_last != 0){
+            std::cerr << "ERROR: use_shock_solver needs use_vertical_balance, use_basic_circulation, "
+                         "use_balanced_state and nm_last = 0" << std::endl;
+            std::abort();
+        }
+        shock.reset(new ShockSolver(*this));
+    }
+
     // Boundary conditions belong to a fresh initial condition only. A state
     // read back from a transfer file has already been through them inside the
     // time loop, and the topography BCs are NOT idempotent: re-applying them
@@ -241,16 +253,6 @@ void cImpactModel::Run(){
     }
 
 //    goto Printout;
-
-    std::unique_ptr<ShockSolver> shock;
-    if(use_shock_solver){
-        if(r_ref.empty() || nm_last != 0){
-            std::cerr << "ERROR: use_shock_solver needs use_vertical_balance, use_basic_circulation, "
-                         "use_balanced_state and nm_last = 0" << std::endl;
-            std::abort();
-        }
-        shock.reset(new ShockSolver(*this));
-    }
 
     while(n <= n_target){
 

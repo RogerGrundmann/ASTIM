@@ -8,10 +8,13 @@
  * Runge-Kutta), so a shock has the right strength and speed.
  *
  * Density is 1 + r, relative to the background as in the wave solver, pressure is
- * (1 + r)*t/kappa in units of rho*a_0^2. No buoyancy yet; dust is not moved yet.
+ * (1 + r)*t/kappa in units of rho*a_0^2. With use_buoyancy both carry the background
+ * density of their height (weight), so the mass is the true one. Dust is not moved yet.
  *
  * The balanced start state without pulse (r_ref, t_ref and the start wind) is held
- * exactly: the change the scheme would give it is computed once and subtracted.
+ * exactly: the change the scheme would give it is computed once and subtracted. With
+ * the true density this holding force is gravity: it acts on the air present, the
+ * pressure of the surroundings on its volume, and the difference is the buoyancy.
  *
  * Ground, rock and poles are closed, the lid is open. The ground level i = 0 is the
  * mirror plane: a full cell whose lower half mirrors the upper one.
@@ -32,6 +35,7 @@ class ShockSolver {
     std::vector<V5> P, U, U1, R, ref, hold;
     std::vector<char> rock;
     std::vector<double> sin_f, sin_c, cot_c, cor;                       // sin at the faces j-1/2, cell means
+    std::vector<double> weight;                                         // background density [i*jm + j], 1 at the first ground cell
     long repaired = 0;
 
     size_t id(int i, int j, int k) const { return ((size_t)i*jm + j)*nk + k; }
@@ -230,13 +234,17 @@ public:
             cot_c[j] = (sin_f[j+1] - sin_f[j])/(m.dthe*sin_c[j]);
             cor[j]   = m.use_coriolis ? m.get_coriolis_coeff()*std::cos(m.the.z[j]) : 0.0;
         }
+        weight.assign(im*jm, 1.0);
+        if(m.use_buoyancy)
+            for(int i = 0; i < im; i++) for(int j = 0; j < jm; j++)
+                weight[i*jm + j] = m.rho_bg.x[i][j][0]/m.rho_bg.x[0][0][0];
         for(int i = 0; i < im; i++) for(int j = 0; j < jm; j++) for(int k = 0; k < nk; k++){
             const size_t a = id(i, j, k);
             rock[a] = m.h.x[i][j][k] == 1.0;
-            const double d = 1.0 + m.r_ref[i*jm + j];
+            const double b = weight[i*jm + j], d = b*(1.0 + m.r_ref[i*jm + j]);
             ref[a] = {d, i == 0 ? 0.0 : m.u_atm.x[i][j][k], m.v_atm.x[i][j][k], m.w_atm.x[i][j][k], d*m.t_ref[i*jm + j]/gam};
             V5 x = ref[a];
-            if(!rock[a]){ x[0] = 1.0 + m.r.x[i][j][k];  x[4] = x[0]*m.t.x[i][j][k]/gam; }
+            if(!rock[a]){ x[0] = b*(1.0 + m.r.x[i][j][k]);  x[4] = x[0]*m.t.x[i][j][k]/gam; }
             U[a] = cons(x);  U1[a] = cons(ref[a]);
         }
         rates(U1);
@@ -286,7 +294,7 @@ private:
             const size_t a = id(i, j, k % nk);
             if(rock[a]) continue;
             const V5 x = prim(U[a]);
-            const double now[5] = {x[0] - 1.0, x[1], x[2], x[3], gam*x[4]/x[0]};
+            const double now[5] = {x[0]/weight[i*jm + j] - 1.0, x[1], x[2], x[3], gam*x[4]/x[0]};
             Array* f[5]  = {&m.r, &m.u, &m.v, &m.w, &m.t};
             Array* fn[5] = {&m.rn, &m.un, &m.vn, &m.wn, &m.tn};
             Array* z[5]  = {&m.zr, &m.zu, &m.zv, &m.zw, &m.zt};

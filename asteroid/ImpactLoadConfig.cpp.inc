@@ -44,6 +44,7 @@
     Config::FillDoubleWithElement(elem_asteroid, "rate_limit", rate_limit);
     Config::FillBoolWithElement(elem_asteroid, "use_expansion_cooling", use_expansion_cooling);
     Config::FillBoolWithElement(elem_asteroid, "use_shock_solver", use_shock_solver);
+    Config::FillBoolWithElement(elem_asteroid, "use_buoyancy", use_buoyancy);
     Config::FillBoolWithElement(elem_asteroid, "use_coriolis_derivatives", use_coriolis_derivatives);
     Config::FillBoolWithElement(elem_asteroid, "use_full_density_rate", use_full_density_rate);
     Config::FillBoolWithElement(elem_asteroid, "use_vertical_balance", use_vertical_balance);
