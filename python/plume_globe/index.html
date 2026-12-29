@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chicxulub plume on the globe</title>
+<meta name="claude:search" content="An interactive globe showing the ASTIM asteroid impact model over Yucatán 66 million years ago. A slice through the air shows where it rises and sinks at ten moments from 6 to 61 seconds. Turn the globe, play the sequence, show the dust cloud, and choose how much the heights are stretched. Dark space view with blue ocean and brown land.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600&family=Saira:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#080a14;--deep:#10203a;--ink:#f2f0e8;--mute:#b9c1cf;--line:#3d4a63;--up:#ff7333;--down:#59cce0;--sand:#e0c08e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Saira,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Saira Condensed",Saira,sans-serif;font-weight:600;line-height:1.05;margin:0 0 14px;text-wrap:balance}
+h1{font-size:clamp(34px,4.2vw,52px)}h2{font-size:clamp(26px,3vw,36px)}
+p{margin:0 0 14px;max-width:64ch;color:var(--mute)}strong{color:var(--ink);font-weight:600}
+.hero{position:relative;min-height:min(100vh,860px);display:flex;align-items:center}
+#v{position:absolute;inset:0;touch-action:pan-y;cursor:grab;overflow:hidden}#v:active{cursor:grabbing}
+#v canvas{display:block;width:100%;height:100%}
+#v:focus-visible{outline:3px solid var(--down);outline-offset:-3px}
+#load{position:absolute;right:20%;top:48%;color:var(--mute)}
+.lab{position:absolute;left:0;top:0;font-size:13px;white-space:nowrap;pointer-events:none;text-shadow:0 0 4px var(--bg),0 0 4px var(--bg)}
+.side{position:relative;width:min(400px,36vw);margin:28px 0 28px max(4vw,16px);pointer-events:none}.side .ctl,.side p{pointer-events:auto}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}.ctl b{width:100%;font-size:14px;font-weight:600;color:var(--mute)}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 12px;border-radius:4px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+button:focus-visible{outline:3px solid var(--down);outline-offset:2px}
+#now{color:var(--ink);min-height:4.7em;margin:0}
+.key{max-width:330px;font-size:14px;color:var(--mute);margin:0 0 14px}.key i{display:block;height:12px;border-radius:2px;margin-bottom:4px}.key div{display:flex;justify-content:space-between}
+.zoom{position:absolute;right:16px;bottom:16px;display:flex;gap:6px}.zoom button{width:44px;padding:0;font-size:20px}
+.band{padding:clamp(30px,4.5vw,64px) max(4vw,16px)}.wrap{max-width:1240px;margin:auto}.sea{background:var(--deep)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(24px,4vw,56px)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:11px 10px 11px 0;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:600}td:first-child{color:var(--mute)}
+@media(max-width:900px){.hero{display:block;min-height:0}#v{position:relative;height:58vh}.side{width:auto;margin:20px max(4vw,16px)}.zoom{bottom:auto;top:calc(58vh - 60px)}#load{right:auto;left:16px}}
+@media(max-width:600px){table{font-size:14px}}
+</style>
+</head>
+<body>
+<section class="hero">
+  <div id="v" tabindex="0" role="img" aria-label="Globe with a slice through the air over the impact. Drag or use the arrow keys to turn it."><div id="load">Loading the globe…</div></div>
+  <div class="side">
+    <h1>Air rises in a widening shell while it sinks over the impact</h1>
+    <p>ASTIM model, 66 million years ago, slice along 83° W. <strong id="note"></strong></p>
+    <div class="ctl" id="tm"><b>Time after the start</b></div>
+    <div class="ctl" id="sl"><b>Slice shows</b></div>
+    <div class="key" id="key"></div>
+    <div class="ctl" id="st"><b>Heights stretched</b></div>
+    <p id="now" aria-live="polite"></p>
+  </div>
+  <div class="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button></div>
+</section>
+<section class="band sea"><div class="wrap cols">
+  <div><h2>Drawn for the eye, not for measuring</h2>
+  <p>ASTIM calculates on a small planet whose ground lies only 20 km from its centre. This page puts the same result, degree by degree, on a globe the size of the Earth.</p>
+  <p>The plume therefore looks <strong>thousands of kilometres wide</strong>, although it is only a few kilometres wide in the model. Stretching the heights makes the thin air visible. This is not a forecast for the real Earth.</p></div>
+  <div><table><thead><tr><th></th><th>In the model</th><th>On this globe</th></tr></thead><tbody>
+  <tr><td>Centre to ground</td><td>20 km</td><td>6,371 km</td></tr>
+  <tr><td>Height of the air</td><td>30 km</td><td id="air"></td></tr>
+  <tr><td>One degree at the ground</td><td>350 m</td><td>111 km</td></tr>
+  <tr><td>Dust reach at 61 s, 19.8°</td><td>6.9 km</td><td>about 2,200 km</td></tr></tbody></table></div>
+</div></section>
+<section class="band"><div class="wrap cols">
+  <div><h2>What the picture shows</h2>
+  <p><strong>Vertical wind</strong> is the part that differs from the average around the latitude circle. Orange air rises, turquoise air sinks. Colours are full at 10 m/s, so faster air in the first seconds looks the same.</p>
+  <p><strong>Patches far from the impact</strong>, near 50° N and 55° S, are part of the model's field too. They are not the plume.</p>
+  <p><strong>The dust cloud</strong> is drawn where dust passes 1 kg/m³. Land and coastlines are those of the model, in cells of one degree.</p></div>
+  <div><h2>How far to trust it</h2>
+  <p>Much of the cloud's width comes from the smoothing that keeps the model stable: about half of the widening up to 30 seconds and nearly all of it after that.</p>
+  <p>A later run with a corrected background gives nearly the same dust shape and heat at 61 seconds, but the air over the impact sinks faster: <strong>15.6 instead of 10.4 m/s</strong> on average up to 5 km. This page shows the earlier run.</p>
+  <p>Source: ASTIM run of 29 December 2026 (<code>output_plume60h30-66</code>), steps 100 to 1000. A model result, not checked against observations.</p></div>
+</div></section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),V=$('v'),rad=Math.PI/180,RE=6371;
+let D,ti=9,field='w',dust=0,N=50,timer=0,scene,cam,ren,slice,cloud,az=50,el=21,dist=4.08;
+// k: degrees east, j: degrees from the north pole, h: height in km
+const xyz=(k,j,h=0)=>{const r=1+h*N/RE,t=j*rad,p=k*rad;return[r*Math.sin(t)*Math.cos(p),r*Math.cos(t),-r*Math.sin(t)*Math.sin(p)]};
+const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const F={w:['Vertical wind',[[89,204,224],[33,38,51],[255,115,51]],['−10 m/s, sinking','0','rising, +10 m/s']],d:['Dust',[[33,38,51],[33,38,51],[128,88,52],[224,176,110],[255,244,222]],['none','1','1,000 kg/m³']]};
+const ramp=(s,x)=>{x=Math.min(.9999,x)*(s.length-1);const i=x|0,f=x-i;return s[i].map((c,n)=>(c+(s[i+1][n]-c)*f)/255)};
+const say=['Dust and hot air shoot upward, 33 m/s on average over the impact.','The plume still climbs, but more slowly.','The low air over the impact has turned and begins to sink.','The centre sinks at 21 m/s, its fastest, while the dust keeps spreading.','The dust reaches 15.9° out. The centre still sinks at 21 m/s.','The dust cloud grows on; the hot air inside it no longer rises.','The sinking at the centre slows to 16 m/s.','The hot core is getting lower. Rising air passes 20 km.','The centre sinks more slowly, at 12 m/s.','The dust reaches 19.8° out. Rising air has climbed to 23.5 km, at about 2 m/s.'];
+const labs=[];
+function draw(){if(!ren)return;ren.render(scene,cam);const w=V.clientWidth,h=V.clientHeight;for(const l of labs){const a=new THREE.Vector3(...xyz(277,75,l.h)),n=a.clone().normalize(),p=a.clone().project(cam);l.e.style.transform=`translate(${((p.x+1)/2*w+(l.h?-l.e.offsetWidth-8:10)).toFixed(1)}px,${((1-p.y)/2*h-10).toFixed(1)}px)`;l.e.hidden=N<20&&l.h>0||n.dot(cam.position.clone().sub(a))<-.35}}
+function place(){const a=(277+az)*rad,e=el*rad,c=Math.cos(e);cam.position.set(dist*c*Math.cos(a),dist*Math.sin(e),-dist*c*Math.sin(a));const f=Math.max(0,Math.cos(az*rad))*.4+.14;cam.lookAt(f*Math.cos(277*rad),.09,-f*Math.sin(277*rad));cam.updateMatrixWorld();draw()}
+function size(){const w=V.clientWidth,h=V.clientHeight,wide=innerWidth>900;ren.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h*1.1?2*Math.atan(Math.tan(18*rad)*h*1.1/w)/rad:36;if(wide)cam.setViewOffset(w,h,-w*.15,0,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix();place()}
+const drop=m=>{if(m){scene.remove(m);m.geometry.dispose();m.material.dispose()}};
+const geo=(q,t)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(q,3));g.setIndex(t);return g};
+function build(){const T=D.times[ti],f=bytes(T[field]),{nj,ni}=D,q=[],c=[],t=[];drop(slice);drop(cloud);cloud=null;
+  for(let j=0;j<nj;j++)for(let i=0;i<ni;i++){q.push(...xyz(D.k,j,i/2));c.push(...ramp(F[field][1],f[j*ni+i]/255));if(j<nj-1&&i<ni-1){const a=j*ni+i;t.push(a,a+1,a+ni,a+1,a+ni+1,a+ni)}}
+  const g=geo(q,t);g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));slice=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,transparent:true,opacity:.92}));scene.add(slice);
+  if(dust){const a=new Int16Array(bytes(T.dust.p).buffer),ix=new Uint16Array(bytes(T.dust.t).buffer),p=[];for(let n=0;n<a.length;n+=3)p.push(...xyz(D.k0+a[n+2]/100,D.j0+a[n+1]/100,a[n]/200));const m=geo(p,Array.from(ix));m.computeVertexNormals();cloud=new THREE.Mesh(m,new THREE.MeshLambertMaterial({color:'#e0c08e',transparent:true,opacity:.5,side:THREE.DoubleSide,depthWrite:false}));cloud.renderOrder=2;scene.add(cloud)}}
+function show(){build();for(const[a,v]of[['t',ti],['f',field],['n',N]])document.querySelectorAll(`[data-${a}]`).forEach(b=>b.setAttribute('aria-pressed',b.dataset[a]==v));$('cloud').setAttribute('aria-pressed',!!dust);
+  const s=F[field];$('key').innerHTML=`<i style="background:linear-gradient(90deg,${s[1].map(c=>`rgb(${c})`)})"></i><div>${s[2].map(x=>`<span>${x}</span>`).join('')}</div>`;
+  $('note').textContent=N>1?`Heights are stretched ${N} times; the width is not to scale.`:'Heights are not stretched; the width is not to scale.';$('air').textContent=(30*N).toLocaleString('en')+' km'+(N>1?`, stretched ${N} times`:'');
+  $('now').textContent=`${D.times[ti].s.toFixed(0)} seconds. ${say[ti]}`;draw()}
+function ui(){const add=(i,h)=>$(i).insertAdjacentHTML('beforeend',h);
+  add('tm',D.times.map((t,n)=>`<button data-t="${n}">${t.s.toFixed(0)} s</button>`).join('')+'<button id="play">Play</button>');
+  add('sl',Object.keys(F).map(k=>`<button data-f="${k}">${F[k][0]}</button>`).join('')+'<button id="cloud">Add dust cloud</button>');
+  add('st',[1,20,50,100].map(n=>`<button data-n="${n}">${n>1?n+' times':'Not at all'}</button>`).join(''));
+  const stop=()=>{clearInterval(timer);timer=0;$('play').textContent='Play'};
+  document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+    if(b.id=='in')return zoom(.85);if(b.id=='out')return zoom(1/.85);
+    if(b.id=='play'){if(timer)return stop();b.textContent='Pause';ti=0;timer=setInterval(()=>{ti=(ti+1)%10;show()},1000)}
+    else if(b.id=='cloud')dust^=1;else if(d.t){stop();ti=+d.t}else if(d.f)field=d.f;else if(d.n)N=+d.n;show()})}
+const zoom=f=>{dist=Math.max(1.9,Math.min(8,dist*f));place()},turn=(a,b)=>{az-=a;el=Math.max(-85,Math.min(85,el+b));place()};
+function start(){scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(36,1,.05,40);ren=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});ren.setPixelRatio(Math.min(devicePixelRatio||1,2));V.prepend(ren.domElement);
+  scene.add(new THREE.AmbientLight('#ffffff',.5));const s=new THREE.DirectionalLight('#ffffff',.75);s.position.set(...xyz(330,55)).multiplyScalar(5);scene.add(s);
+  const c=document.createElement('canvas');c.width=2160;c.height=1086;const g=c.getContext('2d');g.fillStyle='#24507f';g.fillRect(0,0,2160,1086);g.fillStyle='#7d6d47';D.land.forEach((r,j)=>{for(let k=0;k<360;k++)if(r[k]=='1'){g.fillRect(k*6-3,j*6,6.5,6.5);if(!k)g.fillRect(2157,j*6,3,6.5)}});
+  const q=[],uv=[],t=[],nj=91,nk=181;for(let j=0;j<nj;j++)for(let k=0;k<nk;k++){q.push(...xyz(k*2,j*2));uv.push(k*12/2160,1-(j*12+3)/1086);if(j<nj-1&&k<nk-1){const a=j*nk+k;t.push(a,a+nk,a+1,a+1,a+nk,a+nk+1)}}
+  const b=geo(q,t);b.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));b.setAttribute('normal',new THREE.Float32BufferAttribute(q,3));const x=new THREE.CanvasTexture(c);x.anisotropy=8;scene.add(new THREE.Mesh(b,new THREE.MeshLambertMaterial({map:x})));
+  for(const h of[0,30]){const e=document.createElement('div');e.className='lab';e.textContent=h?'30 km':'Impact';V.append(e);labs.push({h,e})}
+  const P=new Map();let pd=0;V.addEventListener('pointerdown',e=>{P.set(e.pointerId,[e.clientX,e.clientY]);V.setPointerCapture(e.pointerId);pd=0});
+  V.addEventListener('pointermove',e=>{const o=P.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY];P.set(e.pointerId,n);if(P.size==1)turn((n[0]-o[0])*.3,(n[1]-o[1])*.25);else{const a=[...P.values()],d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);if(pd)zoom(pd/d);pd=d}});
+  for(const x of['pointerup','pointercancel'])V.addEventListener(x,e=>{P.delete(e.pointerId);pd=0});
+  V.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();zoom(Math.exp(e.deltaY*.004))}},{passive:false});
+  V.addEventListener('keydown',e=>{const m={ArrowLeft:[8,0],ArrowRight:[-8,0],ArrowUp:[0,6],ArrowDown:[0,-6]}[e.key];if(m){e.preventDefault();turn(...m)}});
+  const ro=new ResizeObserver(size);ro.observe(V)}
+(async()=>{const L=$('load');try{const r=await fetch('data.json'),rd=r.body.getReader(),a=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;a.push(value);n+=value.length;L.textContent=`Loading the globe… ${(n/1e6).toFixed(1)} MB`}
+  D=JSON.parse(await new Blob(a).text());ui();start();L.remove();show();size()}catch(e){L.textContent='The globe could not start: '+e.message}})();
+}
+</script>
+</body>
+</html>
