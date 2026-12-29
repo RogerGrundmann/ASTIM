@@ -416,6 +416,15 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.use_full_density_rate = <bool> value
     
+    property use_coriolis_start_rates:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_coriolis_start_rates
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_coriolis_start_rates = <bool> value
+    
     property use_vertical_balance:
         def __get__(Impact self):
             self._check_alive()

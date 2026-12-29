@@ -167,6 +167,11 @@ def main():
             ('use_coriolis_derivatives', 'include the Coriolis force in the acceleration derivatives (density equation, wind advection); needs use_coriolis (false = original, left out)', 'bool', False),
             ('use_full_density_rate', 'start value of the density rate with the divergence times 1 + r (false = original, times r)', 'bool', False),
 
+# initVelocity starts the stored wind rates zv, zw without the Coriolis force, although the
+# solver steps them with it. The error stays, as nothing ties the rates to the forces later.
+
+            ('use_coriolis_start_rates', 'start values of the wind rates dv/dt, dw/dt with the Coriolis force; needs use_coriolis (false = original, left out)', 'bool', False),
+
 # The balanced start density varies with height, but the vertical equation has no
 # gravity or buoyancy term to hold that pressure force, so the zonal-mean vertical
 # wind grew steadily (ASTIM-CELLS). use_vertical_balance = true adds the constant

@@ -43,6 +43,7 @@ void cImpactModel::SetDefaultConfig() {
   use_buoyancy = false;
   use_coriolis_derivatives = false;
   use_full_density_rate = false;
+  use_coriolis_start_rates = false;
   use_vertical_balance = false;
   use_balanced_boundary = false;
   shapiro_radial_velocity = 1.0;

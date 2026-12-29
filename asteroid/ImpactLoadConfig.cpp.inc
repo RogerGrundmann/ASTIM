@@ -47,6 +47,7 @@
     Config::FillBoolWithElement(elem_asteroid, "use_buoyancy", use_buoyancy);
     Config::FillBoolWithElement(elem_asteroid, "use_coriolis_derivatives", use_coriolis_derivatives);
     Config::FillBoolWithElement(elem_asteroid, "use_full_density_rate", use_full_density_rate);
+    Config::FillBoolWithElement(elem_asteroid, "use_coriolis_start_rates", use_coriolis_start_rates);
     Config::FillBoolWithElement(elem_asteroid, "use_vertical_balance", use_vertical_balance);
     Config::FillBoolWithElement(elem_asteroid, "use_balanced_boundary", use_balanced_boundary);
     Config::FillDoubleWithElement(elem_asteroid, "shapiro_radial_velocity", shapiro_radial_velocity);

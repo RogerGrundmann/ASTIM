@@ -722,6 +722,14 @@ inline void InitVariables::initVelocity(){
                            * m.w.x[i][j][k] * cotthe)/rm
                            - m.t.x[i][j][k] / r_c * drdphi / rmsinthe;
 
+                    // Coriolis force with the solver's signs (end of RK_RHS); the
+                    // original start values leave it out (ASTIM-RGAP).
+                    if(m.use_coriolis && m.use_coriolis_start_rates){
+                        const double cor = m.get_coriolis_coeff() * cos(m.the.z[j]);
+                        dvdt += cor * m.w.x[i][j][k];
+                        dwdt -= cor * m.v.x[i][j][k];
+                    }
+
                     if(!m.t_ref.empty()){
                         double f_r = 0.0, f_the = 0.0, f_phi = 0.0;
                         m.thermalForce(i, j, k, f_r, f_the, f_phi);

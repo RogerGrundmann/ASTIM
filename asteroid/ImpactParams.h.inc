@@ -42,6 +42,7 @@ bool use_shock_solver;
 bool use_buoyancy;
 bool use_coriolis_derivatives;
 bool use_full_density_rate;
+bool use_coriolis_start_rates;
 bool use_vertical_balance;
 bool use_balanced_boundary;
 double shapiro_radial_velocity;
