@@ -44,8 +44,8 @@ from the (live) zonal-mean background (see *Background circulation & coupling*).
 
 ## Physics & Numerics
 
-- **Domain:** spherical shell, 41 × 181 × 361 grid points (r × θ × φ), ~2.7 million cells
-- **Vertical extent:** 0 → 20 km (`L_atm`, atmospheric column above the impact surface)
+- **Domain:** spherical shell, 61 × 181 × 361 grid points (r × θ × φ), ~4.0 million cells
+- **Vertical extent:** 0 → 30 km in 500 m levels (61 levels; `L_atm` = 20 km is the length scale of the equations, not the top)
 - **Dynamics:** finite-difference discretisation of the 3-D compressible Euler equations in spherical coordinates; each scalar equation split into two coupled 1st-order ODEs; slope-limited upwind advection; Coriolis (traditional approximation)
 - **Time integration:** 4-stage Runge–Kutta inner loop; `dt = 0.001` non-dim, characteristic time `L_atm/a_0 ≈ 61 s` (so 1000 steps ≈ 61 s of physical time)
 - **Parallelism:** OpenMP shared-memory threading
@@ -138,8 +138,10 @@ make python
 # Clean
 make clean
 
-# higher top: 121 levels of 500 m = 60 km (default 41 = 20 km); start from a clean tree
+# other tops: 121 levels of 500 m = 60 km, 41 = 20 km (default 61 = 30 km); start from a clean tree
 make clean && make LEVELS=121
+# runs, restart files and scoring scripts from before 2026-12-29 need 41 levels, unless they say otherwise
+make clean && make LEVELS=41
 ```
 
 The `param.py` script auto-generates several `.inc`/`.pyx` files that parameterise

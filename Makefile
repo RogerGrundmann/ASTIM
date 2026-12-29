@@ -1,8 +1,8 @@
 # Top-level Makefile
 # Builds everything: asteroid, Python interface and CLI interface
 
-# Vertical levels of 500 m: 41 = top at 20 km (default), 121 = 60 km. Run make clean when changing it.
-LEVELS ?= 41
+# Vertical levels of 500 m: 61 = top at 30 km (default), 41 = 20 km, 121 = 60 km. Run make clean when changing it.
+LEVELS ?= 61
 
 CC     = /usr/lib/ggdb
 # -MMD -MP emit a .d file per object listing the headers it included, so a

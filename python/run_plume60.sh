@@ -1,6 +1,6 @@
 #!/bin/bash
 # The earlier plume (run_fixsign.sh, basic run) continued from 30 to 60 s: steps 501 to 1000, 12 threads.
-# Same settings; needs a program built with 41 levels (default), or ASTIM_BIN=... for a separate copy.
+# Same settings; needs a program built with 41 levels (make clean && make LEVELS=41), or ASTIM_BIN=... for a separate copy.
 # Starts from the restart file of output_fixsign-66, which is only linked, never written.
 # Criteria, set before the run:
 #   1. exit 0, step 1000 reached, no nan

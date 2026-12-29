@@ -7,6 +7,7 @@ for run in sys.argv[1:] or('lid0','lid1'):
     for n in range(300,1501,300):
         p=P%(run,n)
         if not os.path.exists(p): continue
+        assert os.path.getsize(p)==56+8*12*41*181*361,'restart file is not from a 41-level run'
         d=dict(zip(S.F,np.memmap(p,dtype='<f8',mode='r',offset=56,shape=(12,41,181,361))))
         z=np.asarray(d['r']).mean(2)[:,pol].mean(1)
         if ref is None: ref=z

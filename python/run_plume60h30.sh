@@ -1,7 +1,7 @@
 #!/bin/bash
 # The basic run (config_fixsign.xml) with the top at 30 instead of 20 km, from the start to 60 s, 12 threads.
 # The rising air reaches 20 km between 42 and 49 s. Needs a program built with 61 levels:
-#   make clean && make LEVELS=61, or ASTIM_BIN=... for a separate copy.
+#   make (61 is the default), or ASTIM_BIN=... for a separate copy.
 # Compared with output_fixsign-66 (to 30 s) and output_plume60-66 (to 60 s), score_plume60h30.py.
 # Criteria, set before the run:
 #   1. exit 0, 1000 steps, no nan, r min far from the impact (poleward of 52 deg) >= -0.15

@@ -33,7 +33,7 @@ class BC_Imp;
 class VelocityInitializer;
 
 #ifndef ASTIM_LEVELS
-#define ASTIM_LEVELS 41                                                 // levels of 500 m: 41 = top at 20 km, 121 = 60 km
+#define ASTIM_LEVELS 61                                                 // levels of 500 m: 61 = top at 30 km, 41 = 20 km, 121 = 60 km
 #endif
 
 class cImpactModel{

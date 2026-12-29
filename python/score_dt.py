@@ -2,6 +2,7 @@
 import numpy as np,os
 P='output_dt%d-66/[66Ma_Golonka.xyz]_ImpactSound_%d.bin'; F='t r c u v w zt zr zc zu zv zw'.split()
 def load(f,n):
+    assert os.path.getsize(P%(f,n))==56+8*12*41*181*361,'restart file is not from a 41-level run'
     a=np.memmap(P%(f,n),dtype='<f8',mode='r',offset=56,shape=(12,41,181,361)); return dict(zip(F,a))
 la=np.radians(90-np.arange(181))[:,None]; lo=np.radians(np.arange(361))[None]; b,l=np.radians(15),np.radians(275)
 near=np.degrees(np.arccos(np.clip(np.sin(la)*np.sin(b)+np.cos(la)*np.cos(b)*np.cos(lo-l),-1,1)))<15

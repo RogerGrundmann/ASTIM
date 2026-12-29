@@ -6,7 +6,7 @@ extensions = [
     Extension ("pyastim",
               ['pyastim.pyx', 'PythonStream.cpp'],
               language = 'c++',
-              define_macros = [('ASTIM_LEVELS', os.environ.get('LEVELS', '41'))],
+              define_macros = [('ASTIM_LEVELS', os.environ.get('LEVELS', '61'))],
               extra_compile_args = ['-std=c++11'],
               libraries = ['astim'],
               include_dirs = ['../asteroid', '../lib', '../tinyxml2'],
