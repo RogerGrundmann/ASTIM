@@ -11,7 +11,8 @@ def convert(name,ground=20.,dh=.5):
         m=mmap.mmap(f.fileno(),0,access=mmap.ACCESS_READ); im,jm,km=map(int,re.search(rb'WholeExtent="1 (\d+) 1 (\d+) 1 (\d+)"',m).groups()); end=m.find(b'<Points>'); g.SetDimensions(im,jm,km); th=np.radians(180./(jm-1)*np.arange(jm))[None,:,None]; ph=np.radians(360./(km-1)*np.arange(km))[:,None,None]
         st,ct,sp,cp=np.sin(th),np.cos(th),np.sin(ph),np.cos(ph); R=(ground+dh*np.arange(im))[None,None]; o=np.ones((km,jm,im))
         turn=lambda up,south,east:np.stack([(up*st+south*ct)*cp-east*sp,(up*st+south*ct)*sp+east*cp,(up*ct-south*st)*o],-1).reshape(-1,3).astype(np.float32)
-        P=vtk.vtkPoints(); P.SetData(numpy_to_vtk(turn(R*o,0*o,0*o),deep=1)); g.SetPoints(P); a=0
+        tp=np.clip(th,np.radians(.25),np.radians(179.75)); s=R*np.sin(tp)   # pole points .25 deg off the axis: cells without volume give ParaView warnings
+        P=vtk.vtkPoints(); P.SetData(numpy_to_vtk(np.stack([s*cp*o,s*sp*o,R*np.cos(tp)*o],-1).reshape(-1,3).astype(np.float32),deep=1)); g.SetPoints(P); a=0
         while True:
             a=m.find(b'<DataArray',a)
             if a<0 or a>end: break

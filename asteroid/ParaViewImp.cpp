@@ -242,11 +242,14 @@ void cImpactModel::paraview_vts_panorama(string &bathymetry_name, int n){
                 x = i * dx;
                 y = j * dy;
                 z = k * dz;
-                if(panorama_real_coordinates){                          // km; cells at the poles end in one line
+                if(panorama_real_coordinates){                          // km
+                    // Pole points 0.25 deg off the axis: on it all longitudes meet, the cells
+                    // have no volume and ParaView cannot compute gradients there.
+                    const double tp = std::min(std::max(the.z[j], 0.25*M_PI/180.0), 179.75*M_PI/180.0);
                     const double R = rad.z[i] * L_atm / 1000.0;
-                    x = R * sin(the.z[j]) * cos(phi.z[k]);
-                    y = R * sin(the.z[j]) * sin(phi.z[k]);
-                    z = R * cos(the.z[j]);
+                    x = R * sin(tp) * cos(phi.z[k]);
+                    y = R * sin(tp) * sin(phi.z[k]);
+                    z = R * cos(tp);
                 }
                 Impact_panorama_vts_File << x << " " << y << " " << z  << endl;
             }
