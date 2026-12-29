@@ -10,7 +10,7 @@ void cImpactModel::SetDefaultConfig() {
   verbose = true;
   output_path = "output";
   paraview_panorama_flag = true;
-  panorama_real_coordinates = false;
+  panorama_real_coordinates = true;
 
   // asteroid section
   L_atm = 20000.0;

@@ -13,7 +13,7 @@ def main():
             ('verbose', '', 'bool', True),
             ('output_path', 'directory where model outputs should be placed (must end in /)', 'string', 'output'),
             ('paraview_panorama_flag','flag to control if create paraview panorama', 'bool', True),
-            ('panorama_real_coordinates', 'panorama on the true sphere in km, z to the north pole, wind vectors turned to match (false = original flat box of grid indices)', 'bool', False),
+            ('panorama_real_coordinates', 'panorama on the true sphere in km, z to the north pole, wind vectors turned to match (false = original flat box of grid indices)', 'bool', True),
        ],
 
 

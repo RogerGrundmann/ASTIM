@@ -4,6 +4,7 @@
         <verbose>true</verbose>  <!--  (bool) -->
         <output_path>output_sd1</output_path>  <!-- directory where model outputs should be placed (must end in /) (string) -->
         <paraview_panorama_flag>false</paraview_panorama_flag>  <!-- flag to control if create paraview panorama (bool) -->
+        <panorama_real_coordinates>false</panorama_real_coordinates>  <!-- value of the old default, kept so that this run can be repeated (bool) -->
     </common>
     <asteroid>
         <L_atm>20000.0</L_atm>  <!-- extension of the asteroid shell in m, 20000 m/40 steps = 500 m (double) -->
