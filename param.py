@@ -165,20 +165,20 @@ def main():
 # multiplies the divergence of the wind by r instead of the density 1 + r.
 # Both default false = original.
 
-            ('use_coriolis_derivatives', 'include the Coriolis force in the acceleration derivatives (density equation, wind advection); needs use_coriolis (false = original, left out)', 'bool', False),
+            ('use_coriolis_derivatives', 'include the Coriolis force in the acceleration derivatives (density equation, wind advection); needs use_coriolis (false = original, left out)', 'bool', True),
             ('use_full_density_rate', 'start value of the density rate with the divergence times 1 + r (false = original, times r)', 'bool', False),
 
 # initVelocity starts the stored wind rates zv, zw without the Coriolis force, although the
 # solver steps them with it. The error stays, as nothing ties the rates to the forces later.
 
-            ('use_coriolis_start_rates', 'start values of the wind rates dv/dt, dw/dt with the Coriolis force; needs use_coriolis (false = original, left out)', 'bool', False),
+            ('use_coriolis_start_rates', 'start values of the wind rates dv/dt, dw/dt with the Coriolis force; needs use_coriolis (false = original, left out)', 'bool', True),
 
 # The balanced start density varies with height, but the vertical equation has no
 # gravity or buoyancy term to hold that pressure force, so the zonal-mean vertical
 # wind grew steadily (ASTIM-CELLS). use_vertical_balance = true adds the constant
 # opposite force. It needs use_balanced_state and use_correct_pressure_sign.
 
-            ('use_vertical_balance', 'hold the vertical pressure force of the balanced start density by a constant opposite force (false = original, not held)', 'bool', False),
+            ('use_vertical_balance', 'hold the vertical pressure force of the balanced start density by a constant opposite force (false = original, not held)', 'bool', True),
 
 # The lid sets the density to zero vertical gradient and the ground copies the cell
 # above, both against the balanced start density, which varies with height. The
@@ -186,7 +186,7 @@ def main():
 # use_balanced_boundary = true applies the same rules to the deviation from the
 # balanced density. It needs use_vertical_balance.
 
-            ('use_balanced_boundary', 'density conditions at the lid, the ground and terrain corners act on the deviation from the balanced start density; needs use_vertical_balance (false = original, on the density change itself)', 'bool', False),
+            ('use_balanced_boundary', 'density conditions at the lid, the ground and terrain corners act on the deviation from the balanced start density; needs use_vertical_balance (false = original, on the density change itself)', 'bool', True),
 
 # Shapiro wiggle-damping. ATOM_Precipitation (1e59daa) identified the RADIAL
 # Shapiro pass on u/v/w as the dominant jet-momentum sink - the jet's vertical

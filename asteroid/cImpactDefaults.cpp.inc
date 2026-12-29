@@ -42,11 +42,11 @@ void cImpactModel::SetDefaultConfig() {
   use_expansion_cooling = false;
   use_shock_solver = false;
   use_buoyancy = false;
-  use_coriolis_derivatives = false;
+  use_coriolis_derivatives = true;
   use_full_density_rate = false;
-  use_coriolis_start_rates = false;
-  use_vertical_balance = false;
-  use_balanced_boundary = false;
+  use_coriolis_start_rates = true;
+  use_vertical_balance = true;
+  use_balanced_boundary = true;
   shapiro_radial_velocity = 1.0;
   use_balanced_state = true;
   use_coriolis = true;

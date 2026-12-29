@@ -34,6 +34,7 @@
         <shapiro_radial_velocity>1.0</shapiro_radial_velocity>  <!-- strength multiplier for the radial Shapiro pass on u/v/w (1.0 = original, 0.0 = off) (double) -->
         <use_balanced_state>true</use_balanced_state>  <!-- give the initial density field the meridional structure that balances the prescribed jet (bool) -->
         <use_coriolis>true</use_coriolis>  <!-- include the Coriolis force (traditional approximation) (bool) -->
+        <use_coriolis_start_rates>false</use_coriolis_start_rates>  <!-- value of the old default, kept so that this run can be repeated (bool) -->
         <omega>7.29e-05</omega>  <!-- angular velocity of the earth in rad/s (double) -->
         <r_earth>6371000.0</r_earth>  <!-- mean earth radius in m, sets the Coriolis length scale (double) -->
         <coriolis_scale>1.0</coriolis_scale>  <!-- multiplier on the Coriolis coefficient 2*omega*r_earth/a_0 (1.0 = nominal) (double) -->
