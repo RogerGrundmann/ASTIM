@@ -1,0 +1,53 @@
+<!-- config_fixsign.xml for run_plume60h30.sh: 1000 steps (60 s), for a program with 61 levels (top at 30 km) --><astim>    <common>
+        <bathymetry_path>../data/Paleotopography</bathymetry_path>  <!--  (string) -->
+        <BathymetrySuffix>Ma_Golonka.xyz</BathymetrySuffix>  <!--  (string) -->
+        <verbose>true</verbose>  <!--  (bool) -->
+        <output_path>output_pw_noder</output_path>  <!-- directory where model outputs should be placed (must end in /) (string) -->
+        <paraview_panorama_flag>true</paraview_panorama_flag>  <!-- flag to control if create paraview panorama (bool) -->
+        <panorama_real_coordinates>false</panorama_real_coordinates>  <!-- value of the old default, kept so that this run can be repeated (bool) -->
+    </common>
+    <asteroid>
+        <L_atm>20000.0</L_atm>  <!-- extension of the asteroid shell in m, 20000 m/40 steps = 500 m (double) -->
+        <Ma>66</Ma>  <!-- time slice (int) -->
+        <a_0>330.0</a_0>  <!-- speed of sound in m/s (double) -->
+        <kappa>1.4</kappa>  <!-- kappa, isentropic exponent  (double) -->
+        <R_air>287.1</R_air>  <!-- specific gas constant of air in J/(Kg * K)  (double) -->
+        <g>9.8066</g>  <!-- gravitational acceleration of the earth in m/s² (double) -->
+        <u_0>8.0</u_0>  <!-- annual mean of surface wind velocity in m/s, 8 m/s compare to 28.8 km/h (double) -->
+        <t_0>273.15</t_0>  <!-- temperature of dry air in kg/m³ at 20°C (double) -->
+        <r_0>1.2041</r_0>  <!-- density of dry air in kg/m³ at 20°C (double) -->
+        <p_0>1013.25</p_0>  <!-- pressure at sea level in hPa (double) -->
+        <c_0_land>1680.0</c_0_land>  <!-- density of dust in kg/m³ (double) -->
+        <c_0_water>0.0173</c_0_water>  <!-- density of water vapour in kg/m³ (double) -->
+        <jr>75</jr>  <!-- lateral center position of density disturbance (int) -->
+        <kr>275</kr>  <!-- longitudinal center position of density disturbance (int) -->
+        <use_impact>true</use_impact>  <!-- start with the impact pulse and its dust (false = background flow only) (bool) -->
+        <use_basic_circulation>true</use_basic_circulation>  <!-- lay down a steady Hadley/Ferrel/polar cell velocity field as base flow (bool) -->
+        <use_correct_pressure_sign>true</use_correct_pressure_sign>  <!-- pressure part of the acceleration derivatives (density equation, wind advection) with the sign of the momentum equations (false = original, opposite sign) (bool) -->
+        <shapiro_radial_velocity>1.0</shapiro_radial_velocity>  <!-- strength multiplier for the radial Shapiro pass on u/v/w (1.0 = original, 0.0 = off) (double) -->
+        <use_balanced_state>true</use_balanced_state>  <!-- give the initial density field the meridional structure that balances the prescribed jet (bool) -->
+        <use_coriolis>true</use_coriolis>  <!-- include the Coriolis force (traditional approximation) (bool) -->
+        <use_coriolis_derivatives>false</use_coriolis_derivatives>  <!-- ASTIM-RGAP, corrected background (bool) -->
+        <use_coriolis_start_rates>true</use_coriolis_start_rates>  <!-- ASTIM-RGAP, corrected background (bool) -->
+        <use_vertical_balance>true</use_vertical_balance>  <!-- ASTIM-RGAP, corrected background (bool) -->
+        <use_balanced_boundary>true</use_balanced_boundary>  <!-- ASTIM-RGAP, corrected background (bool) -->
+        <omega>7.29e-05</omega>  <!-- angular velocity of the earth in rad/s (double) -->
+        <r_earth>6371000.0</r_earth>  <!-- mean earth radius in m, sets the Coriolis length scale (double) -->
+        <coriolis_scale>1.0</coriolis_scale>  <!-- multiplier on the Coriolis coefficient 2*omega*r_earth/a_0 (1.0 = nominal) (double) -->
+        <tropopause_pole>8000.0</tropopause_pole>  <!-- tropopause height at the poles in m (double) -->
+        <tropopause_equator>15000.0</tropopause_equator>  <!-- tropopause height at the equator in m (double) -->
+        <use_isothermal_stratosphere>true</use_isothermal_stratosphere>  <!-- hold the start temperature constant above the tropopause (false = original profile, cooling up to the lid) (bool) -->
+        <use_true_density>true</use_true_density>  <!-- background density p/(R T) in kg/m3, impact pulse unchanged (false = original, 273x too small) (bool) -->
+        <use_relative_density_output>true</use_relative_density_output>  <!-- write total density as rho_bg*(1 + r) (false = original rho_bg + r*r_0); output only (bool) -->
+        <use_relative_pressure_output>true</use_relative_pressure_output>  <!-- write total pressure as R*T*rho_bg*(1 + r) (false = original p_stat_bg + p); output only (bool) -->
+        <use_cell_relaxation>true</use_cell_relaxation>  <!-- relax the zonal-mean meridional circulation toward the prescribed Hadley/Ferrel/polar cells so they persist (bool) -->
+        <cell_relax_tau>5.0</cell_relax_tau>  <!-- e-folding time in seconds for the cell relaxation (smaller = stronger; only the zonal mean is nudged, so u_pert is preserved) (double) -->
+        <nm>500</nm>  <!-- max number of time steps per run (int) -->
+        <nm_last>0</nm_last>  <!-- absolute step count from previous run (0 = fresh start) (int) -->
+        <n_print_max>100</n_print_max>  <!-- number of time steps before printing results (int) -->
+        <panorama_max>500</panorama_max>  <!-- number of time steps before printing panorama (int) -->
+        <transfer_binary>true</transfer_binary>  <!-- write restart files as binary .bin instead of ASCII .transfer (bool) -->
+        <transfer_exact>false</transfer_exact>  <!-- also store the 18 RK coefficient arrays in the restart file (643 MB instead of 257 MB); not needed since RK_RHS is evaluated before substage 1 (bool) -->
+        <checkpoint_interval>0</checkpoint_interval>  <!-- write a restart file every N steps (0 = only at the end of the run) (int) -->
+    </asteroid>
+</astim>
