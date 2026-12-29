@@ -58,15 +58,16 @@ strong{color:var(--ink)}
 </div></section>
 <section class="band"><div class="wrap cols">
   <div><h2>Read the distances with care</h2>
-  <p>The model's planet is not Earth-sized. Its ground lies 20 km from the centre and the air above it is 20 km deep, so one degree at the ground is about <strong>350 m instead of 111 km</strong>. The view is drawn in those true model proportions.</p>
+  <p>The model's planet is not Earth-sized. Its ground lies 20 km from the centre and the air above it is 30 km deep, so one degree at the ground is about <strong>350 m instead of 111 km</strong>. The view is drawn in those true model proportions.</p>
   <p>The dust reaching 19.8° therefore means about <strong>6.9 km along the ground</strong>, not 2,200 km on Earth. The coastlines only show where the model places the impact.</p>
   <h2>Much of the width comes from smoothing</h2>
-  <p>The model evens out its fields every 10 steps to stay stable, and that also spreads the dust. Between 30 and 61 seconds this causes roughly <strong>three quarters of the widening</strong>, estimated from one slice along 83° W. The growing width is therefore mostly not wind carrying dust outward.</p></div>
+  <p>The model evens out its fields every 10 steps to stay stable, and that also spreads the dust. A second run that smoothed five times less often shows how much: about <strong>half of the widening up to 30 seconds and nearly all of it after that</strong>, measured in a slice along 83° W. At 61 seconds that run’s dust was 26° wide instead of 35°, but it still overhung the ground.</p></div>
   <div><h2>What the surfaces show</h2>
   <p>The mean vertical wind is taken within 4° of the impact, from 0.5 to 5 km height.</p>
   <p><strong>Dust</strong> is drawn where it passes 1 kg/m³, the <strong>dense core</strong> at 20 kg/m³. <strong>Hot air</strong> is more than 100 °C warmer than the middle value at the same latitude and height.</p>
-  <p><strong>Rising</strong> and <strong>sinking air</strong> move faster than 3 m/s relative to the average around the latitude circle. Small patches away from the plume are part of the model's field too.</p>
-  <p>Source: ASTIM run of 27 December 2026 up to 30 seconds (<code>output_fixsign-66</code>), continued on 29 December to 61 seconds with the same settings (<code>output_plume60-66</code>). A model result, not checked against observations.</p></div>
+  <p><strong>Rising</strong> and <strong>sinking air</strong> move faster than 1.5 m/s relative to the average around the latitude circle. Patches away from the plume are part of the model's field too.</p>
+  <p><strong>The top of the model</strong> lies at 30 km. An earlier version of this page ended at 20 km: that cut off the rising air after about 45 seconds and roughly doubled its speed near the top. Dust and heat were the same.</p>
+  <p>Source: ASTIM run of 29 December 2026 (<code>output_plume60h30-66</code>), steps 100 to 1000. A model result, not checked against observations.</p></div>
 </div></section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -78,8 +79,8 @@ const rad=Math.PI/180,xyz=(k,j,r)=>{const t=j*rad,p=k*rad;return[r*Math.sin(t)*M
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const site=new THREE.Vector3(...xyz(275,75,1)),east=new THREE.Vector3(-Math.sin(275*rad),0,-Math.cos(275*rad)),north=new THREE.Vector3().crossVectors(site,east);
 const plane=new THREE.Plane(east.clone().negate(),0);
-let az=-.75,el=.42,dist=2.6;
-const target=site.clone().multiplyScalar(1.17);
+let az=-.75,el=.42,dist=3.6;
+const target=site.clone().multiplyScalar(1.3);
 function place(){const n=north,e=east,u=site,c=Math.cos(el);cam.position.copy(target).addScaledVector(e,-Math.sin(az)*c*dist).addScaledVector(n,-Math.cos(az)*c*dist).addScaledVector(u,Math.sin(el)*dist);cam.up.copy(u);cam.lookAt(target);draw()}
 const labs=[];
 function draw(){if(!ren)return;ren.render(scene,cam);const gl=ren.domElement;if(out.width!=gl.width||out.height!=gl.height){out.width=gl.width;out.height=gl.height}const o2=out.getContext('2d');o2.clearRect(0,0,out.width,out.height);o2.drawImage(gl,0,0);const w=V.clientWidth,h=V.clientHeight;for(const l of labs){const p=l.p.clone().project(cam);l.e.style.transform=`translate(${((p.x+1)/2*w+8).toFixed(1)}px,${((1-p.y)/2*h-10).toFixed(1)}px)`;l.e.hidden=p.z>1}}
@@ -91,11 +92,11 @@ function mesh(s,key){if(!s)return null;const a=new Int16Array(bytes(s.p).buffer)
   m.renderOrder={core:1,hot:2,down:3,up:4,dust:5}[key];return m}
 const ramp=(s,x)=>{x=Math.max(0,Math.min(.9999,x))*(s.length-1);const i=x|0,f=x-i;return s[i].map((c,n)=>c+(s[i+1][n]-c)*f)};
 const R={w:[[88,203,224],[40,96,112],[45,14,20],[150,50,36],[255,120,70]],t:[[45,14,20],[150,40,24],[255,140,40],[255,227,106],[255,255,240]],d:[[45,14,20],[45,14,20],[110,64,40],[200,150,100],[255,240,214]]};
-function cutMesh(){const f=bytes(D.cutlat[ti][cut]),nj=61,ni=41,q=[],c=[],t=[];
+function cutMesh(){const f=bytes(D.cutlat[ti][cut]),nj=D.nj,ni=D.ni,q=[],c=[],t=[];
   for(let j=0;j<nj;j++)for(let i=0;i<ni;i++){q.push(...xyz(275,D.j0+j,1+i/40));c.push(...ramp(R[cut],f[j*ni+i]/255).map(x=>x/255));if(j<nj-1&&i<ni-1){const a=j*ni+i;t.push(a,a+1,a+ni,a+1,a+ni+1,a+ni)}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(q,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setIndex(t);
   return new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}))}
-const say=['Dust and hot air shoot upward, 33 m/s on average over the impact.','The plume still climbs, but more slowly.','The low air over the impact has turned and begins to sink.','The centre sinks at 21 m/s, its fastest, while the dust keeps spreading.','The dust reaches 15.9° out. The centre still sinks at 21 m/s.','The dust cloud grows on; the hot air inside it no longer rises.','The sinking at the centre slows to 16 m/s.','The hot core is getting lower, the dust cloud wider.','The centre sinks more slowly, at 12 m/s.','The dust reaches 19.8° out. The centre still sinks at 10 m/s.'];
+const say=['Dust and hot air shoot upward, 33 m/s on average over the impact.','The plume still climbs, but more slowly.','The low air over the impact has turned and begins to sink.','The centre sinks at 21 m/s, its fastest, while the dust keeps spreading.','The dust reaches 15.9° out. The centre still sinks at 21 m/s.','The dust cloud grows on; the hot air inside it no longer rises.','The sinking at the centre slows to 16 m/s.','The hot core is getting lower. Rising air passes 20 km.','The centre sinks more slowly, at 12 m/s.','The dust reaches 19.8° out. Rising air has climbed to 23.5 km, at about 2 m/s.'];
 function show(){const T=D.times[ti];for(const k in C)for(let n=0;n<10;n++){const m=meshes[k][n];if(m){m.visible=n==ti&&!!on[k];m.material.clippingPlanes=cut=='off'?[]:[plane]}}
   if(cutM){scene.remove(cutM);cutM.geometry.dispose();cutM=null}if(cut!='off'){cutM=cutMesh();scene.add(cutM)}
   document.querySelectorAll('#tm [data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t==ti));document.querySelectorAll('#ly button').forEach(b=>b.setAttribute('aria-pressed',!!on[b.dataset.k]));document.querySelectorAll('#ct button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c==cut));
@@ -116,7 +117,7 @@ function build(){scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(36,1,.0
   g.strokeStyle='rgba(255,241,226,.16)';for(let k=0;k<360;k+=15){g.beginPath();g.moveTo(k*4,0);g.lineTo(k*4,724);g.stroke()}for(let j=0;j<=180;j+=15){g.beginPath();g.moveTo(0,j*4+2);g.lineTo(1440,j*4+2);g.stroke()}
   const q=[],uv=[],t=[],nj=91,nk=181;for(let j=0;j<nj;j++)for(let k=0;k<nk;k++){q.push(...xyz(k*2,j*2,1));uv.push(k*8/1440,1-(j*8+2)/724);if(j<nj-1&&k<nk-1){const a=j*nk+k;t.push(a,a+nk,a+1,a+1,a+nk,a+nk+1)}}
   const b=new THREE.BufferGeometry();b.setAttribute('position',new THREE.Float32BufferAttribute(q,3));b.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));b.setIndex(t);b.computeVertexNormals();const tex=new THREE.CanvasTexture(c);tex.anisotropy=4;scene.add(new THREE.Mesh(b,new THREE.MeshLambertMaterial({map:tex,side:THREE.DoubleSide})));
-  const pts=[],ax=site.clone(),off=[275,75];for(let h=0;h<=20;h+=5){pts.push(new THREE.Vector3(...xyz(off[0],off[1],1+h/20)));const e=document.createElement('div');e.className='lab';e.textContent=h?h+' km':'Impact';V.append(e);labs.push({p:pts[pts.length-1],e});const d=new THREE.Mesh(new THREE.SphereGeometry(.009,8,8),new THREE.MeshBasicMaterial({color:'#fff1e2',depthTest:false}));d.position.copy(labs[labs.length-1].p);d.renderOrder=9;scene.add(d)}
+  const pts=[],ax=site.clone(),off=[275,75];for(let h=0;h<=30;h+=5){pts.push(new THREE.Vector3(...xyz(off[0],off[1],1+h/20)));const e=document.createElement('div');e.className='lab';e.textContent=h?h+' km':'Impact';V.append(e);labs.push({p:pts[pts.length-1],e});const d=new THREE.Mesh(new THREE.SphereGeometry(.009,8,8),new THREE.MeshBasicMaterial({color:'#fff1e2',depthTest:false}));d.position.copy(labs[labs.length-1].p);d.renderOrder=9;scene.add(d)}
   const ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:'#fff1e2',transparent:true,opacity:.6,depthTest:false}));ln.renderOrder=9;scene.add(ln);
   for(const k in C){meshes[k]=D.times.map(t=>mesh(t.S[k],k));meshes[k].forEach(m=>m&&scene.add(m))}
   const P=new Map();let pd=0;V.addEventListener('pointerdown',e=>{P.set(e.pointerId,[e.clientX,e.clientY]);V.setPointerCapture(e.pointerId);pd=0});
