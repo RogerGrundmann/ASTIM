@@ -136,6 +136,15 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.paraview_panorama_flag = <bool> value
     
+    property panorama_real_coordinates:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.panorama_real_coordinates
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.panorama_real_coordinates = <bool> value
+    
     # asteroid section
     property L_atm:
         def __get__(Impact self):

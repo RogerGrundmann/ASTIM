@@ -9,6 +9,7 @@ string BathymetrySuffix;
 bool verbose;
 string output_path;
 bool paraview_panorama_flag;
+bool panorama_real_coordinates;
 
 // asteroid section
 double L_atm;

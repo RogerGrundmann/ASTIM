@@ -150,11 +150,24 @@ void cImpactModel::paraview_vts_panorama(string &bathymetry_name, int n){
     Impact_panorama_vts_File <<  "  <Piece Extent=\"" << 1 << " "<< im << " "<< 1 << " " << jm << " "<< 1 << " " << km << "\">\n"  << endl;
     Impact_panorama_vts_File <<  "   <PointData Vectors=\"Velocity\" Scalars=\"topography temperature p_imp r_imp dust u v w u_pert v_pert w_pert velocity Mach_number\">\n"  << endl;
 
+    // Wind vector (up, south, east) as written to the file. With
+    // panorama_real_coordinates it is turned into the axes of the sphere:
+    // x to 0 deg longitude, y to 90 deg east, z to the north pole.
+    auto vec = [&](int j, int k, double up, double south, double east){
+        if(panorama_real_coordinates){
+            const double st = sin(the.z[j]), ct = cos(the.z[j]);
+            const double sp = sin(phi.z[k]), cp = cos(phi.z[k]);
+            Impact_panorama_vts_File << (up*st + south*ct)*cp - east*sp << " "
+                << (up*st + south*ct)*sp + east*cp << " " << up*ct - south*st << endl;
+        }
+        else Impact_panorama_vts_File << up << " " << south << " " << east << endl;
+    };
+
     Impact_panorama_vts_File <<  "    <DataArray type=\"Float32\" NumberOfComponents=\"3\" Name=\"Velocity\" format=\"ascii\">\n"  << endl;
     for(int k = 0; k < km; k++){
         for(int j = 0; j < jm; j++){
             for(int i = 0; i < im; i++){
-                Impact_panorama_vts_File << u.x[i][j][k] * a_0 << " " << v.x[i][j][k] * a_0 << " " << w.x[i][j][k] * a_0 << endl;
+                vec(j, k, u.x[i][j][k] * a_0, v.x[i][j][k] * a_0, w.x[i][j][k] * a_0);
             }
             Impact_panorama_vts_File <<  "\n"  << endl;
         }
@@ -166,7 +179,7 @@ void cImpactModel::paraview_vts_panorama(string &bathymetry_name, int n){
     for(int k = 0; k < km; k++){
         for(int j = 0; j < jm; j++){
             for(int i = 0; i < im; i++){
-                Impact_panorama_vts_File << u_atm.x[i][j][k] * a_0 << " " << v_atm.x[i][j][k] * a_0 << " " << w_atm.x[i][j][k] * a_0 << endl;
+                vec(j, k, u_atm.x[i][j][k] * a_0, v_atm.x[i][j][k] * a_0, w_atm.x[i][j][k] * a_0);
             }
             Impact_panorama_vts_File <<  "\n"  << endl;
         }
@@ -181,9 +194,9 @@ void cImpactModel::paraview_vts_panorama(string &bathymetry_name, int n){
     for(int k = 0; k < km; k++){
         for(int j = 0; j < jm; j++){
             for(int i = 0; i < im; i++){
-                Impact_panorama_vts_File << (u.x[i][j][k] - u_atm.x[i][j][k]) * a_0 << " "
-                    << (v.x[i][j][k] - v_atm.x[i][j][k]) * a_0 << " "
-                    << (w.x[i][j][k] - w_atm.x[i][j][k]) * a_0 << endl;
+                vec(j, k, (u.x[i][j][k] - u_atm.x[i][j][k]) * a_0,
+                    (v.x[i][j][k] - v_atm.x[i][j][k]) * a_0,
+                    (w.x[i][j][k] - w_atm.x[i][j][k]) * a_0);
             }
             Impact_panorama_vts_File <<  "\n"  << endl;
         }
@@ -229,6 +242,12 @@ void cImpactModel::paraview_vts_panorama(string &bathymetry_name, int n){
                 x = i * dx;
                 y = j * dy;
                 z = k * dz;
+                if(panorama_real_coordinates){                          // km; cells at the poles end in one line
+                    const double R = rad.z[i] * L_atm / 1000.0;
+                    x = R * sin(the.z[j]) * cos(phi.z[k]);
+                    y = R * sin(the.z[j]) * sin(phi.z[k]);
+                    z = R * cos(the.z[j]);
+                }
                 Impact_panorama_vts_File << x << " " << y << " " << z  << endl;
             }
             Impact_panorama_vts_File <<  "\n"  << endl;

@@ -11,6 +11,7 @@
     Config::FillBoolWithElement(elem_common, "verbose", verbose);
     Config::FillStringWithElement(elem_common, "output_path", output_path);
     Config::FillBoolWithElement(elem_common, "paraview_panorama_flag", paraview_panorama_flag);
+    Config::FillBoolWithElement(elem_common, "panorama_real_coordinates", panorama_real_coordinates);
   }
 
   // asteroid section

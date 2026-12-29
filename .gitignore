@@ -20,6 +20,7 @@ output_*/
 *.vtk
 *.transfer
 *.bin
+python/run_*.log
 
 # Editor / tooling state
 .claude/
