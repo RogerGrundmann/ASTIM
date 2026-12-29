@@ -1,4 +1,5 @@
-# surfaces and cuts of ASTIM output_plume60h30-66 (steps 100..1000, top at 30 km) for the 3D page
+# surfaces and cuts of ASTIM output_plumebal3d-66 (steps 100..1000, top at 30 km, corrected background) for the 3D page:
+# ex.py FOLDER plumebal3d h, then build.py FOLDER, then mkpage.py
 import sys,numpy as np,json,base64,vtk
 from vtk.util.numpy_support import numpy_to_vtk,vtk_to_numpy
 la=np.radians(90-np.arange(181)); lo=np.radians(np.arange(361)); b0,l0=np.radians(15),np.radians(275)
