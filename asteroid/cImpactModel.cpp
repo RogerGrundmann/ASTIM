@@ -282,9 +282,12 @@ void cImpactModel::Run(){
             // damp_interval = 15 at dt = 0.001 caused explosions.
             const bool smooth_now = (damp_interval > 0) && (n % damp_interval == 0);
             if(smooth_now){
-                damp_deviation(t, t_ref);
+                // The filter spreads dust and heat by 0.25 cells^2 per pass, most of the
+                // plume's late widening (ASTIM-SMOOTHING). use_unsmoothed_dust_heat leaves
+                // t, c and their stored rates out; density and wind are always smoothed.
+                if(!use_unsmoothed_dust_heat) damp_deviation(t, t_ref);
                 damp_deviation(r, r_ref);
-                damp_wiggles(c,  nullptr, true, true, true);
+                if(!use_unsmoothed_dust_heat) damp_wiggles(c, nullptr, true, true, true);
                 damp_velocity(u);
                 damp_velocity(v);
                 damp_velocity(w);
@@ -293,9 +296,9 @@ void cImpactModel::Run(){
                 // turn into a feedback loop that drives zr / zt extreme under
                 // asymmetric advection. Damping them at the same cadence as the
                 // primary fields breaks the loop.
-                damp_wiggles(zt, nullptr, true, true, true);
+                if(!use_unsmoothed_dust_heat) damp_wiggles(zt, nullptr, true, true, true);
                 damp_wiggles(zr, nullptr, true, true, true);
-                damp_wiggles(zc, nullptr, true, true, true);
+                if(!use_unsmoothed_dust_heat) damp_wiggles(zc, nullptr, true, true, true);
                 damp_velocity(zu);
                 damp_velocity(zv);
                 damp_velocity(zw);

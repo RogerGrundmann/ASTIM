@@ -47,6 +47,7 @@ bool use_coriolis_start_rates;
 bool use_vertical_balance;
 bool use_balanced_boundary;
 double shapiro_radial_velocity;
+bool use_unsmoothed_dust_heat;
 bool use_balanced_state;
 bool use_coriolis;
 double omega;

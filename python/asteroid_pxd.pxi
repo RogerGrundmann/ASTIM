@@ -49,6 +49,7 @@ cdef extern from "cImpactModel.h":
         bool use_vertical_balance
         bool use_balanced_boundary
         double shapiro_radial_velocity
+        bool use_unsmoothed_dust_heat
         bool use_balanced_state
         bool use_coriolis
         double omega

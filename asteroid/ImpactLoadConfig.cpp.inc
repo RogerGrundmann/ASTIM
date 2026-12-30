@@ -52,6 +52,7 @@
     Config::FillBoolWithElement(elem_asteroid, "use_vertical_balance", use_vertical_balance);
     Config::FillBoolWithElement(elem_asteroid, "use_balanced_boundary", use_balanced_boundary);
     Config::FillDoubleWithElement(elem_asteroid, "shapiro_radial_velocity", shapiro_radial_velocity);
+    Config::FillBoolWithElement(elem_asteroid, "use_unsmoothed_dust_heat", use_unsmoothed_dust_heat);
     Config::FillBoolWithElement(elem_asteroid, "use_balanced_state", use_balanced_state);
     Config::FillBoolWithElement(elem_asteroid, "use_coriolis", use_coriolis);
     Config::FillDoubleWithElement(elem_asteroid, "omega", omega);

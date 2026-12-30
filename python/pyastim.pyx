@@ -461,6 +461,15 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.shapiro_radial_velocity = <double> value
     
+    property use_unsmoothed_dust_heat:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_unsmoothed_dust_heat
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_unsmoothed_dust_heat = <bool> value
+    
     property use_balanced_state:
         def __get__(Impact self):
             self._check_alive()

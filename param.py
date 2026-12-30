@@ -197,6 +197,13 @@ def main():
 
             ('shapiro_radial_velocity', 'strength multiplier for the radial Shapiro pass on u/v/w (1.0 = original, 0.0 = off)', 'double', 1.0),
 
+# The regular smoothing spreads dust and heat: about half of the plume's widening up
+# to 30 s and nearly all after that (ASTIM-SMOOTHING). use_unsmoothed_dust_heat = true
+# leaves temperature, dust and their stored rates out of it; density and wind are still
+# smoothed. The one-time smoothing of the start state is not changed.
+
+            ('use_unsmoothed_dust_heat', 'leave temperature and dust out of the smoothing every damp_interval steps (false = original, all fields smoothed)', 'bool', False),
+
             ('use_balanced_state', 'give the initial density field the meridional structure that balances the prescribed jet', 'bool', True),
 
             ('use_coriolis', 'include the Coriolis force (traditional approximation)', 'bool', True),
