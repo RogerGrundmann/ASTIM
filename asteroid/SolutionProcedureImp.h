@@ -83,6 +83,11 @@ private:
 
     cImpactModel& m;
 
+    // Where RK_RHS reads the neighbours of a cell (t, r, u, v, w, c): the working arrays,
+    // which this step is already changing, or with use_frozen_neighbours a copy of them
+    // from the start of the step.
+    double*** nb[6] = { m.t.x, m.r.x, m.u.x, m.v.x, m.w.x, m.c.x };
+
     // Computes the per-cell coefficient and forcing arrays
     // (K_t..K_c, K_dt..K_dc, ft..fc) at index (i,j,k). Reads the current
     // state of t/r/u/v/w/c/zt/zr/zu/zv/zw/zc and their neighbours.
@@ -128,6 +133,13 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
         d2cdrdt, d2cdthedt, d2cdphidt;
 
     double dudt, dvdt, dwdt, drdt, dtdt, dcdt;
+
+    double*** const t_nb = nb[0];
+    double*** const r_nb = nb[1];
+    double*** const u_nb = nb[2];
+    double*** const v_nb = nb[3];
+    double*** const w_nb = nb[4];
+    double*** const c_nb = nb[5];
 
     const double dr   = m.dr;
     const double dthe = m.dthe;
@@ -226,89 +238,89 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
 
 
 // preparation of 1. order space derivatives
-    dtdr = (m.t.x[i+1][j][k] - m.t.x[i-1][j][k])/(2.0 * dr);
-    drdr = (m.r.x[i+1][j][k] - m.r.x[i-1][j][k])/(2.0 * dr);
-    dudr = (m.u.x[i+1][j][k] - m.u.x[i-1][j][k])/(2.0 * dr);
-    dvdr = (m.v.x[i+1][j][k] - m.v.x[i-1][j][k])/(2.0 * dr);
-    dwdr = (m.w.x[i+1][j][k] - m.w.x[i-1][j][k])/(2.0 * dr);
-    dcdr = (m.c.x[i+1][j][k] - m.c.x[i-1][j][k])/(2.0 * dr);
+    dtdr = (t_nb[i+1][j][k] - t_nb[i-1][j][k])/(2.0 * dr);
+    drdr = (r_nb[i+1][j][k] - r_nb[i-1][j][k])/(2.0 * dr);
+    dudr = (u_nb[i+1][j][k] - u_nb[i-1][j][k])/(2.0 * dr);
+    dvdr = (v_nb[i+1][j][k] - v_nb[i-1][j][k])/(2.0 * dr);
+    dwdr = (w_nb[i+1][j][k] - w_nb[i-1][j][k])/(2.0 * dr);
+    dcdr = (c_nb[i+1][j][k] - c_nb[i-1][j][k])/(2.0 * dr);
 
-    dtdthe = (m.t.x[i][j+1][k] - m.t.x[i][j-1][k])/(2.0 * dthe);
-    drdthe = (m.r.x[i][j+1][k] - m.r.x[i][j-1][k])/(2.0 * dthe);
-    dudthe = (m.u.x[i][j+1][k] - m.u.x[i][j-1][k])/(2.0 * dthe);
-    dvdthe = (m.v.x[i][j+1][k] - m.v.x[i][j-1][k])/(2.0 * dthe);
-    dwdthe = (m.w.x[i][j+1][k] - m.w.x[i][j-1][k])/(2.0 * dthe);
-    dcdthe = (m.c.x[i][j+1][k] - m.c.x[i][j-1][k])/(2.0 * dthe);
+    dtdthe = (t_nb[i][j+1][k] - t_nb[i][j-1][k])/(2.0 * dthe);
+    drdthe = (r_nb[i][j+1][k] - r_nb[i][j-1][k])/(2.0 * dthe);
+    dudthe = (u_nb[i][j+1][k] - u_nb[i][j-1][k])/(2.0 * dthe);
+    dvdthe = (v_nb[i][j+1][k] - v_nb[i][j-1][k])/(2.0 * dthe);
+    dwdthe = (w_nb[i][j+1][k] - w_nb[i][j-1][k])/(2.0 * dthe);
+    dcdthe = (c_nb[i][j+1][k] - c_nb[i][j-1][k])/(2.0 * dthe);
 
-    dtdphi = (m.t.x[i][j][k+1] - m.t.x[i][j][k-1])/(2.0 * dphi);
-    drdphi = (m.r.x[i][j][k+1] - m.r.x[i][j][k-1])/(2.0 * dphi);
-    dudphi = (m.u.x[i][j][k+1] - m.u.x[i][j][k-1])/(2.0 * dphi);
-    dvdphi = (m.v.x[i][j][k+1] - m.v.x[i][j][k-1])/(2.0 * dphi);
-    dwdphi = (m.w.x[i][j][k+1] - m.w.x[i][j][k-1])/(2.0 * dphi);
-    dcdphi = (m.c.x[i][j][k+1] - m.c.x[i][j][k-1])/(2.0 * dphi);
+    dtdphi = (t_nb[i][j][k+1] - t_nb[i][j][k-1])/(2.0 * dphi);
+    drdphi = (r_nb[i][j][k+1] - r_nb[i][j][k-1])/(2.0 * dphi);
+    dudphi = (u_nb[i][j][k+1] - u_nb[i][j][k-1])/(2.0 * dphi);
+    dvdphi = (v_nb[i][j][k+1] - v_nb[i][j][k-1])/(2.0 * dphi);
+    dwdphi = (w_nb[i][j][k+1] - w_nb[i][j][k-1])/(2.0 * dphi);
+    dcdphi = (c_nb[i][j][k+1] - c_nb[i][j][k-1])/(2.0 * dphi);
 
 
 // preparation of 2. order space derivatives
-    d2tdr2 = (m.t.x[i+1][j][k] - 2.0 * m.t.x[i][j][k] + m.t.x[i-1][j][k])/dr2;
-    d2rdr2 = (m.r.x[i+1][j][k] - 2.0 * m.r.x[i][j][k] + m.r.x[i-1][j][k])/dr2;
-    d2udr2 = (m.u.x[i+1][j][k] - 2.0 * m.u.x[i][j][k] + m.u.x[i-1][j][k])/dr2;
-    d2vdr2 = (m.v.x[i+1][j][k] - 2.0 * m.v.x[i][j][k] + m.v.x[i-1][j][k])/dr2;
-    d2wdr2 = (m.w.x[i+1][j][k] - 2.0 * m.w.x[i][j][k] + m.w.x[i-1][j][k])/dr2;
-    d2cdr2 = (m.c.x[i+1][j][k] - 2.0 * m.c.x[i][j][k] + m.c.x[i-1][j][k])/dr2;
+    d2tdr2 = (t_nb[i+1][j][k] - 2.0 * m.t.x[i][j][k] + t_nb[i-1][j][k])/dr2;
+    d2rdr2 = (r_nb[i+1][j][k] - 2.0 * m.r.x[i][j][k] + r_nb[i-1][j][k])/dr2;
+    d2udr2 = (u_nb[i+1][j][k] - 2.0 * m.u.x[i][j][k] + u_nb[i-1][j][k])/dr2;
+    d2vdr2 = (v_nb[i+1][j][k] - 2.0 * m.v.x[i][j][k] + v_nb[i-1][j][k])/dr2;
+    d2wdr2 = (w_nb[i+1][j][k] - 2.0 * m.w.x[i][j][k] + w_nb[i-1][j][k])/dr2;
+    d2cdr2 = (c_nb[i+1][j][k] - 2.0 * m.c.x[i][j][k] + c_nb[i-1][j][k])/dr2;
 
-    d2tdthe2 = (m.t.x[i][j+1][k] - 2.0 * m.t.x[i][j][k] + m.t.x[i][j-1][k])/dthe2;
-    d2rdthe2 = (m.r.x[i][j+1][k] - 2.0 * m.r.x[i][j][k] + m.r.x[i][j-1][k])/dthe2;
-    d2udthe2 = (m.u.x[i][j+1][k] - 2.0 * m.u.x[i][j][k] + m.u.x[i][j-1][k])/dthe2;
-    d2vdthe2 = (m.v.x[i][j+1][k] - 2.0 * m.v.x[i][j][k] + m.v.x[i][j-1][k])/dthe2;
-    d2wdthe2 = (m.w.x[i][j+1][k] - 2.0 * m.w.x[i][j][k] + m.w.x[i][j-1][k])/dthe2;
-    d2cdthe2 = (m.c.x[i][j+1][k] - 2.0 * m.c.x[i][j][k] + m.c.x[i][j-1][k])/dthe2;
+    d2tdthe2 = (t_nb[i][j+1][k] - 2.0 * m.t.x[i][j][k] + t_nb[i][j-1][k])/dthe2;
+    d2rdthe2 = (r_nb[i][j+1][k] - 2.0 * m.r.x[i][j][k] + r_nb[i][j-1][k])/dthe2;
+    d2udthe2 = (u_nb[i][j+1][k] - 2.0 * m.u.x[i][j][k] + u_nb[i][j-1][k])/dthe2;
+    d2vdthe2 = (v_nb[i][j+1][k] - 2.0 * m.v.x[i][j][k] + v_nb[i][j-1][k])/dthe2;
+    d2wdthe2 = (w_nb[i][j+1][k] - 2.0 * m.w.x[i][j][k] + w_nb[i][j-1][k])/dthe2;
+    d2cdthe2 = (c_nb[i][j+1][k] - 2.0 * m.c.x[i][j][k] + c_nb[i][j-1][k])/dthe2;
 
-    d2tdphi2 = (m.t.x[i][j][k+1] - 2.0 * m.t.x[i][j][k] + m.t.x[i][j][k-1])/dphi2;
-    d2rdphi2 = (m.r.x[i][j][k+1] - 2.0 * m.r.x[i][j][k] + m.r.x[i][j][k-1])/dphi2;
-    d2udphi2 = (m.u.x[i][j][k+1] - 2.0 * m.u.x[i][j][k] + m.u.x[i][j][k-1])/dphi2;
-    d2vdphi2 = (m.v.x[i][j][k+1] - 2.0 * m.v.x[i][j][k] + m.v.x[i][j][k-1])/dphi2;
-    d2wdphi2 = (m.w.x[i][j][k+1] - 2.0 * m.w.x[i][j][k] + m.w.x[i][j][k-1])/dphi2;
-    d2cdphi2 = (m.c.x[i][j][k+1] - 2.0 * m.c.x[i][j][k] + m.c.x[i][j][k-1])/dphi2;
+    d2tdphi2 = (t_nb[i][j][k+1] - 2.0 * m.t.x[i][j][k] + t_nb[i][j][k-1])/dphi2;
+    d2rdphi2 = (r_nb[i][j][k+1] - 2.0 * m.r.x[i][j][k] + r_nb[i][j][k-1])/dphi2;
+    d2udphi2 = (u_nb[i][j][k+1] - 2.0 * m.u.x[i][j][k] + u_nb[i][j][k-1])/dphi2;
+    d2vdphi2 = (v_nb[i][j][k+1] - 2.0 * m.v.x[i][j][k] + v_nb[i][j][k-1])/dphi2;
+    d2wdphi2 = (w_nb[i][j][k+1] - 2.0 * m.w.x[i][j][k] + w_nb[i][j][k-1])/dphi2;
+    d2cdphi2 = (c_nb[i][j][k+1] - 2.0 * m.c.x[i][j][k] + c_nb[i][j][k-1])/dphi2;
 
 // preparation of 2. order mixed space derivatives
-    d2tdrdthe = (m.t.x[i+1][j+1][k] + m.t.x[i-1][j-1][k]
-        - m.t.x[i+1][j-1][k] - m.t.x[i-1][j+1][k])/(4.0 * dr * dthe);
-    d2rdrdthe = (m.r.x[i+1][j+1][k] + m.r.x[i-1][j-1][k]
-        - m.r.x[i+1][j-1][k] - m.r.x[i-1][j+1][k])/(4.0 * dr * dthe);
-    d2udrdthe = (m.u.x[i+1][j+1][k] + m.u.x[i-1][j-1][k]
-        - m.u.x[i+1][j-1][k] - m.u.x[i-1][j+1][k])/(4.0 * dr * dthe);
-    d2vdrdthe = (m.v.x[i+1][j+1][k] + m.v.x[i-1][j-1][k]
-        - m.v.x[i+1][j-1][k] - m.v.x[i-1][j+1][k])/(4.0 * dr * dthe);
-    d2wdrdthe = (m.w.x[i+1][j+1][k] + m.w.x[i-1][j-1][k]
-        - m.w.x[i+1][j-1][k] - m.w.x[i-1][j+1][k])/(4.0 * dr * dthe);
-    d2cdrdthe = (m.c.x[i+1][j+1][k] + m.c.x[i-1][j-1][k]
-        - m.c.x[i+1][j-1][k] - m.c.x[i-1][j+1][k])/(4.0 * dr * dthe);
+    d2tdrdthe = (t_nb[i+1][j+1][k] + t_nb[i-1][j-1][k]
+        - t_nb[i+1][j-1][k] - t_nb[i-1][j+1][k])/(4.0 * dr * dthe);
+    d2rdrdthe = (r_nb[i+1][j+1][k] + r_nb[i-1][j-1][k]
+        - r_nb[i+1][j-1][k] - r_nb[i-1][j+1][k])/(4.0 * dr * dthe);
+    d2udrdthe = (u_nb[i+1][j+1][k] + u_nb[i-1][j-1][k]
+        - u_nb[i+1][j-1][k] - u_nb[i-1][j+1][k])/(4.0 * dr * dthe);
+    d2vdrdthe = (v_nb[i+1][j+1][k] + v_nb[i-1][j-1][k]
+        - v_nb[i+1][j-1][k] - v_nb[i-1][j+1][k])/(4.0 * dr * dthe);
+    d2wdrdthe = (w_nb[i+1][j+1][k] + w_nb[i-1][j-1][k]
+        - w_nb[i+1][j-1][k] - w_nb[i-1][j+1][k])/(4.0 * dr * dthe);
+    d2cdrdthe = (c_nb[i+1][j+1][k] + c_nb[i-1][j-1][k]
+        - c_nb[i+1][j-1][k] - c_nb[i-1][j+1][k])/(4.0 * dr * dthe);
 
-    d2tdrdphi = (m.t.x[i+1][j][k+1] + m.t.x[i-1][j][k-1]
-        - m.t.x[i+1][j][k-1] - m.t.x[i-1][j][k+1])/(4.0 * dr * dphi);
-    d2rdrdphi = (m.r.x[i+1][j][k+1] + m.r.x[i-1][j][k-1]
-        - m.r.x[i+1][j][k-1] - m.r.x[i-1][j][k+1])/(4.0 * dr * dphi);
-    d2udrdphi = (m.u.x[i+1][j][k+1] + m.u.x[i-1][j][k-1]
-        - m.u.x[i+1][j][k-1] - m.u.x[i-1][j][k+1])/(4.0 * dr * dphi);
-    d2vdrdphi = (m.v.x[i+1][j][k+1] + m.v.x[i-1][j][k-1]
-        - m.v.x[i+1][j][k-1] - m.v.x[i-1][j][k+1])/(4.0 * dr * dphi);
-    d2wdrdphi = (m.w.x[i+1][j][k+1] + m.w.x[i-1][j][k-1]
-        - m.w.x[i+1][j][k-1] - m.w.x[i-1][j][k+1])/(4.0 * dr * dphi);
-    d2cdrdphi = (m.c.x[i+1][j][k+1] + m.c.x[i-1][j][k-1]
-        - m.c.x[i+1][j][k-1] - m.c.x[i-1][j][k+1])/(4.0 * dr * dphi);
+    d2tdrdphi = (t_nb[i+1][j][k+1] + t_nb[i-1][j][k-1]
+        - t_nb[i+1][j][k-1] - t_nb[i-1][j][k+1])/(4.0 * dr * dphi);
+    d2rdrdphi = (r_nb[i+1][j][k+1] + r_nb[i-1][j][k-1]
+        - r_nb[i+1][j][k-1] - r_nb[i-1][j][k+1])/(4.0 * dr * dphi);
+    d2udrdphi = (u_nb[i+1][j][k+1] + u_nb[i-1][j][k-1]
+        - u_nb[i+1][j][k-1] - u_nb[i-1][j][k+1])/(4.0 * dr * dphi);
+    d2vdrdphi = (v_nb[i+1][j][k+1] + v_nb[i-1][j][k-1]
+        - v_nb[i+1][j][k-1] - v_nb[i-1][j][k+1])/(4.0 * dr * dphi);
+    d2wdrdphi = (w_nb[i+1][j][k+1] + w_nb[i-1][j][k-1]
+        - w_nb[i+1][j][k-1] - w_nb[i-1][j][k+1])/(4.0 * dr * dphi);
+    d2cdrdphi = (c_nb[i+1][j][k+1] + c_nb[i-1][j][k-1]
+        - c_nb[i+1][j][k-1] - c_nb[i-1][j][k+1])/(4.0 * dr * dphi);
 
-    d2tdthedphi = (m.t.x[i][j+1][k+1] + m.t.x[i][j-1][k-1]
-        - m.t.x[i][j+1][k-1] - m.t.x[i][j-1][k+1])/(4.0 * dthe * dphi);
-    d2rdthedphi = (m.r.x[i][j+1][k+1] + m.r.x[i][j-1][k-1]
-        - m.r.x[i][j+1][k-1] - m.r.x[i][j-1][k+1])/(4.0 * dthe * dphi);
-    d2udthedphi = (m.u.x[i][j+1][k+1] + m.u.x[i][j-1][k-1]
-        - m.u.x[i][j+1][k-1] - m.u.x[i][j-1][k+1])/(4.0 * dthe * dphi);
-    d2vdthedphi = (m.v.x[i][j+1][k+1] + m.v.x[i][j-1][k-1]
-        - m.v.x[i][j+1][k-1] - m.v.x[i][j-1][k+1])/(4.0 * dthe * dphi);
-    d2wdthedphi = (m.w.x[i][j+1][k+1] + m.w.x[i][j-1][k-1]
-        - m.w.x[i][j+1][k-1] - m.w.x[i][j-1][k+1])/(4.0 * dthe * dphi);
-    d2cdthedphi = (m.c.x[i][j+1][k+1] + m.c.x[i][j-1][k-1]
-        - m.c.x[i][j+1][k-1] - m.c.x[i][j-1][k+1])/(4.0 * dthe * dphi);
+    d2tdthedphi = (t_nb[i][j+1][k+1] + t_nb[i][j-1][k-1]
+        - t_nb[i][j+1][k-1] - t_nb[i][j-1][k+1])/(4.0 * dthe * dphi);
+    d2rdthedphi = (r_nb[i][j+1][k+1] + r_nb[i][j-1][k-1]
+        - r_nb[i][j+1][k-1] - r_nb[i][j-1][k+1])/(4.0 * dthe * dphi);
+    d2udthedphi = (u_nb[i][j+1][k+1] + u_nb[i][j-1][k-1]
+        - u_nb[i][j+1][k-1] - u_nb[i][j-1][k+1])/(4.0 * dthe * dphi);
+    d2vdthedphi = (v_nb[i][j+1][k+1] + v_nb[i][j-1][k-1]
+        - v_nb[i][j+1][k-1] - v_nb[i][j-1][k+1])/(4.0 * dthe * dphi);
+    d2wdthedphi = (w_nb[i][j+1][k+1] + w_nb[i][j-1][k-1]
+        - w_nb[i][j+1][k-1] - w_nb[i][j-1][k+1])/(4.0 * dthe * dphi);
+    d2cdthedphi = (c_nb[i][j+1][k+1] + c_nb[i][j-1][k-1]
+        - c_nb[i][j+1][k-1] - c_nb[i][j-1][k+1])/(4.0 * dthe * dphi);
 
 // preparation of 2. order mixed time derivatives
     d2tdrdt = - m.u.x[i][j][k] * d2tdr2 - m.v.x[i][j][k] * d2tdrdthe/rm
@@ -729,6 +741,17 @@ inline void SolutionProcedureImp::run(){
     const double dt = m.dt;
 
     auto begin = std::chrono::high_resolution_clock::now();
+
+    // The loop below stores the intermediate stages in the working arrays. Without the
+    // copy a cell sees some neighbours already advanced and others not, depending on the
+    // direction and on the number of threads (ASTIM-THREADS).
+    if(m.use_frozen_neighbours){
+        const Array* const state[6] = { &m.t, &m.r, &m.u, &m.v, &m.w, &m.c };
+        for(int f = 0; f < 6; f++){
+            m.freezeNeighbours(f, *state[f]);
+            nb[f] = m.nb_state[f].x;
+        }
+    }
 
     #pragma omp parallel for schedule(static)
     for(int i = 1; i < im-1; i++){

@@ -555,6 +555,17 @@ inline void InitVariables::initVelocity(){
 
 //    double a2 = 1.0;
 
+    // As in SolutionProcedureImp::run: neighbours from a copy, because this loop changes
+    // u, v, w in place (ASTIM-THREADS).
+    if(m.use_frozen_neighbours){
+        m.freezeNeighbours(2, m.u);
+        m.freezeNeighbours(3, m.v);
+        m.freezeNeighbours(4, m.w);
+    }
+    double*** const u_nb = m.use_frozen_neighbours ? m.nb_state[2].x : m.u.x;
+    double*** const v_nb = m.use_frozen_neighbours ? m.nb_state[3].x : m.v.x;
+    double*** const w_nb = m.use_frozen_neighbours ? m.nb_state[4].x : m.w.x;
+
     #pragma omp parallel for private(rm, r_c, sinthe, rmsinthe, cotthe, a, b, cc)
         for(int k = 1; k < m.km-1; k++){
             for(int j = 1; j < m.jm-1; j++){
@@ -573,11 +584,11 @@ inline void InitVariables::initVelocity(){
                     cotthe = cos(m.the.z[j]) / sinthe;
 
                     a = m.u.x[i][j][k] - dt_start * (m.u.x[i][j][k] / dr2
-                        * (m.u.x[i+1][j][k] - m.u.x[i-1][j][k])
+                        * (u_nb[i+1][j][k] - u_nb[i-1][j][k])
                         + m.v.x[i][j][k] / (rm * dthe2)
-                        * (m.u.x[i][j+1][k] - m.u.x[i][j-1][k])
+                        * (u_nb[i][j+1][k] - u_nb[i][j-1][k])
                         + m.w.x[i][j][k] / (rmsinthe * dphi2)
-                        * (m.u.x[i][j][k+1] - m.u.x[i][j][k-1])
+                        * (u_nb[i][j][k+1] - u_nb[i][j][k-1])
                         - (m.v.x[i][j][k] * m.v.x[i][j][k]
                         + m.w.x[i][j][k] * m.w.x[i][j][k]) / rm
                         + (m.r.x[i+1][j][k] - m.r.x[i-1][j][k]) / dr2
@@ -586,11 +597,11 @@ inline void InitVariables::initVelocity(){
                     if(vertical_balance) a += dt_start * m.u_bal[i*m.jm + j];
 
                     b = m.v.x[i][j][k] - dt_start * (m.u.x[i][j][k] / dr2
-                        * (m.v.x[i+1][j][k] - m.v.x[i-1][j][k])
+                        * (v_nb[i+1][j][k] - v_nb[i-1][j][k])
                         + m.v.x[i][j][k] / (rm * dthe2)
-                        * (m.v.x[i][j+1][k] - m.v.x[i][j-1][k])
+                        * (v_nb[i][j+1][k] - v_nb[i][j-1][k])
                         + m.w.x[i][j][k] / (rmsinthe * dphi2)
-                        * (m.v.x[i][j][k+1] - m.v.x[i][j][k-1])
+                        * (v_nb[i][j][k+1] - v_nb[i][j][k-1])
                         + (m.u.x[i][j][k] * m.v.x[i][j][k]
                         - m.w.x[i][j][k] * m.w.x[i][j][k] * cotthe) / rm
                         + (m.r.x[i][j+1][k] - m.r.x[i][j-1][k]) / (rm * dthe2)
@@ -598,11 +609,11 @@ inline void InitVariables::initVelocity(){
 //                        * a2/r_c);
 
                     cc = m.w.x[i][j][k] - dt_start * (m.u.x[i][j][k] / dr2
-                        * (m.w.x[i+1][j][k] - m.w.x[i-1][j][k])
+                        * (w_nb[i+1][j][k] - w_nb[i-1][j][k])
                         + m.v.x[i][j][k] / (rm * dthe2)
-                        * (m.w.x[i][j+1][k] - m.w.x[i][j-1][k])
+                        * (w_nb[i][j+1][k] - w_nb[i][j-1][k])
                         + m.w.x[i][j][k] / (rmsinthe * dphi2)
-                        * (m.w.x[i][j][k+1] - m.w.x[i][j][k-1])
+                        * (w_nb[i][j][k+1] - w_nb[i][j][k-1])
                         + (m.w.x[i][j][k] * m.u.x[i][j][k]
                         + m.v.x[i][j][k] * m.w.x[i][j][k] * cotthe) / rm
                         + (m.r.x[i][j][k+1] - m.r.x[i][j][k-1]) / (rmsinthe * dphi2)

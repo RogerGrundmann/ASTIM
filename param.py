@@ -204,6 +204,14 @@ def main():
 
             ('use_unsmoothed_dust_heat', 'leave temperature and dust out of the smoothing every damp_interval steps (false = original, all fields smoothed)', 'bool', False),
 
+# The time step stores its intermediate stages in the arrays the neighbouring cells read,
+# and the start wind is corrected in place. A cell then sees the neighbours below, north
+# and west already advanced and the others not, and the result depends on the number of
+# threads (ASTIM-THREADS). use_frozen_neighbours = true reads the neighbours from a copy
+# of the state, for all cells alike.
+
+            ('use_frozen_neighbours', 'read the neighbouring cells from a copy of the state at the start of the time step, results then independent of the number of threads (false = original, from the arrays being changed)', 'bool', False),
+
             ('use_balanced_state', 'give the initial density field the meridional structure that balances the prescribed jet', 'bool', True),
 
             ('use_coriolis', 'include the Coriolis force (traditional approximation)', 'bool', True),

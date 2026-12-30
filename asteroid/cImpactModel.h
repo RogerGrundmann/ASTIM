@@ -245,6 +245,9 @@ private:
     // Extra force of use_thermal_pressure at an interior cell (start rates only;
     // the solver uses its derivatives).
     void thermalForce(int i, int j, int k, double& fr, double& fthe, double& fphi);
+    // Copies of t, r, u, v, w, c for use_frozen_neighbours; allocated at the first use.
+    Array nb_state[6];
+    void freezeNeighbours(int f, const Array& a);
 };
 
 #endif

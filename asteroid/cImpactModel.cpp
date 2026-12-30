@@ -666,6 +666,17 @@ void cImpactModel::Residuum(){
     cout << "      ASTIM: Residuum end ......................." << endl;
     return;
 }
+void cImpactModel::freezeNeighbours(int f, const Array& a){
+    Array& b = nb_state[f];
+    if(!b.x) b.initArray(im, jm, km, 0.0);
+    #pragma omp parallel for collapse(2) schedule(static)
+    for(int i = 0; i < im; i++)
+        for(int j = 0; j < jm; j++)
+            std::copy(a.x[i][j], a.x[i][j] + km, b.x[i][j]);
+}
+/*
+*
+*/
 void cImpactModel::restoreVariables(double coeff){
 
     // Only refresh interior cells: the RK loop in SolutionProcedureImp::run
