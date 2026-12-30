@@ -1,4 +1,4 @@
-<!-- config_fixsign.xml for run_plume60h30.sh: 1000 steps (60 s), for a program with 61 levels (top at 30 km) --><astim>    <common>
+<!-- BASIC RUN of ASTIM since 2026-12-30 (run_plumebal3d.sh): impact, corrected background, 1000 steps (61 s), for a program with 61 levels (top at 30 km) --><astim>    <common>
         <bathymetry_path>../data/Paleotopography</bathymetry_path>  <!--  (string) -->
         <BathymetrySuffix>Ma_Golonka.xyz</BathymetrySuffix>  <!--  (string) -->
         <verbose>true</verbose>  <!--  (bool) -->
