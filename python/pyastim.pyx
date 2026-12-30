@@ -470,6 +470,15 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.use_unsmoothed_dust_heat = <bool> value
     
+    property dust_heat_filter_order:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.dust_heat_filter_order
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.dust_heat_filter_order = <int> value
+    
     property use_frozen_neighbours:
         def __get__(Impact self):
             self._check_alive()

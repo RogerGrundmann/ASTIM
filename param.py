@@ -204,6 +204,12 @@ def main():
 
             ('use_unsmoothed_dust_heat', 'leave temperature and dust out of the smoothing every damp_interval steps (false = original, all fields smoothed)', 'bool', False),
 
+# Order of the regular smoothing for dust, temperature and their rates. The 1-2-1 filter
+# (2) widens the plume with every pass; from order 4 on only ripples of a few cells are
+# damped, with small overshoots at most and without flux into rock (AtomUtils::filter_ripples).
+
+            ('dust_heat_filter_order', 'order of the smoothing of dust and temperature: 2 = original 1-2-1 filter, 4, 6, ... = damps ripples only', 'int', 2),
+
 # The time step stores its intermediate stages in the arrays the neighbouring cells read,
 # and the start wind is corrected in place. A cell then sees the neighbours below, north
 # and west already advanced and the others not, and the result depends on the number of

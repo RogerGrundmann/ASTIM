@@ -134,6 +134,10 @@ namespace AtomUtils{
                       int passes = 1);
 
     // 2-D overload (Array_2D, axes j and k only).
+    // Filter of order 2, 4, 6, ... that damps the 2-cell ripple by the factor 1 - strength
+    // and, from order 4 on, hardly spreads anything wider. See Utils.cpp.
+    void filter_ripples(Array& field, const Array& rock, int order, double strength = 0.5);
+
     void damp_wiggles(Array_2D& field,
                       bool along_j, bool along_k,
                       double strength = 1.0,

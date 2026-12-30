@@ -154,6 +154,11 @@ void cImpactModel::Run(){
         captureCellReference();
     }
 
+    if(dust_heat_filter_order < 2 || dust_heat_filter_order % 2 != 0){
+        std::cerr << "ERROR: dust_heat_filter_order must be 2, 4, 6, ..." << std::endl;
+        std::abort();
+    }
+
     // Radial Shapiro on the velocity family is the dominant jet-momentum sink
     // (ATOM_Precipitation 1e59daa reached the same conclusion for its trades).
     // damp_wiggles runs k, then j, then i, so issuing the horizontal pass first
@@ -168,7 +173,8 @@ void cImpactModel::Run(){
 
     // Smoothing of t and r. With use_thermal_pressure it acts on the deviation from
     // the balanced start state: smoothing the state itself would leave a force.
-    auto damp_deviation = [&](Array& f, const std::vector<double>& ref){
+    // order 2: the 1-2-1 filter; higher: filter_ripples
+    auto damp_deviation = [&](Array& f, const std::vector<double>& ref, int order = 2){
         auto shift = [&](double sign){
             if(ref.empty()) return;
             #pragma omp parallel for collapse(2) schedule(static)
@@ -178,7 +184,8 @@ void cImpactModel::Run(){
                         f.x[i][j][k] += sign * ref[i*jm + j];
         };
         shift(-1.0);
-        damp_wiggles(f, nullptr, true, true, true);
+        if(order == 2) damp_wiggles(f, nullptr, true, true, true);
+        else filter_ripples(f, h, order);
         shift(1.0);
     };
 
@@ -285,9 +292,11 @@ void cImpactModel::Run(){
                 // The filter spreads dust and heat by 0.25 cells^2 per pass, most of the
                 // plume's late widening (ASTIM-SMOOTHING). use_unsmoothed_dust_heat leaves
                 // t, c and their stored rates out; density and wind are always smoothed.
-                if(!use_unsmoothed_dust_heat) damp_deviation(t, t_ref);
+                // dust_heat_filter_order > 2 takes a filter for them that damps only ripples.
+                const std::vector<double> none;
+                if(!use_unsmoothed_dust_heat) damp_deviation(t, t_ref, dust_heat_filter_order);
                 damp_deviation(r, r_ref);
-                if(!use_unsmoothed_dust_heat) damp_wiggles(c, nullptr, true, true, true);
+                if(!use_unsmoothed_dust_heat) damp_deviation(c, none, dust_heat_filter_order);
                 damp_velocity(u);
                 damp_velocity(v);
                 damp_velocity(w);
@@ -296,9 +305,9 @@ void cImpactModel::Run(){
                 // turn into a feedback loop that drives zr / zt extreme under
                 // asymmetric advection. Damping them at the same cadence as the
                 // primary fields breaks the loop.
-                if(!use_unsmoothed_dust_heat) damp_wiggles(zt, nullptr, true, true, true);
+                if(!use_unsmoothed_dust_heat) damp_deviation(zt, none, dust_heat_filter_order);
                 damp_wiggles(zr, nullptr, true, true, true);
-                if(!use_unsmoothed_dust_heat) damp_wiggles(zc, nullptr, true, true, true);
+                if(!use_unsmoothed_dust_heat) damp_deviation(zc, none, dust_heat_filter_order);
                 damp_velocity(zu);
                 damp_velocity(zv);
                 damp_velocity(zw);

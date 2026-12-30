@@ -210,6 +210,69 @@ void AtomUtils::load_map_from_file(const std::string& fn, std::map<float, float>
 
 
 // ============================================================================
+// Ripple filter of order 2m in flux form, along phi, theta, r in turn:
+//     f += strength / 4^m * (-1)^(m-1) * delta^(2m) f
+// A wave of L cells is damped by strength * sin(pi/L)^(2m) per pass. Order 2 is the
+// 1-2-1 filter, which widens any shape by strength/2 cells^2 per pass; the higher
+// orders leave the width alone. To limit overshoots at sharp edges (1 % at order 4, 3 % at
+// order 6 remain after 100 passes over a block), a flux that would
+// run up the gradient is set to zero (Xue 2000, Mon. Wea. Rev. 128, 2853). What
+// leaves one cell enters the next; no flux through rock (1), poles, ground and lid.
+// phi is periodic, k = km-1 repeats k = 0.
+// ============================================================================
+void AtomUtils::filter_ripples(Array& field, const Array& rock, int order, double strength)
+{
+    const int m = order / 2;
+    double coeff = (m % 2) ? strength : -strength;
+    for (int q = 0; q < m; ++q) coeff *= 0.25;
+
+    const int im = field.im, jm = field.jm, km = field.km;
+    const int len[3] = {im, jm, km - 1};
+
+    for (int dir = 2; dir >= 0; --dir) {
+        const int n  = len[dir];
+        const int na = (dir == 0) ? jm : im;
+        const int nb = (dir == 2) ? jm : km;
+
+        #pragma omp parallel
+        {
+            std::vector<double> f(n), d(n), g(n);               // cells; g[a]: face between a and a+1
+            std::vector<char> open(n);
+
+            #pragma omp for collapse(2) schedule(static)
+            for (int a = 0; a < na; ++a) {
+                for (int b = 0; b < nb; ++b) {
+                    auto cell = [&](double*** x, int s) -> double& {
+                        return dir == 2 ? x[a][b][s] : dir == 1 ? x[a][s][b] : x[s][a][b];
+                    };
+                    for (int s = 0; s < n; ++s) d[s] = f[s] = cell(field.x, s);
+                    for (int s = 0; s < n; ++s) {
+                        const bool wall = (s == n-1 && dir != 2);
+                        open[s] = !wall && cell(rock.x, s) != 1.0 && cell(rock.x, (s+1) % n) != 1.0;
+                    }
+                    auto faces = [&]{
+                        for (int s = 0; s < n; ++s) g[s] = open[s] ? d[(s+1) % n] - d[s] : 0.0;
+                    };
+                    faces();
+                    for (int q = 1; q < m; ++q) {
+                        for (int s = 0; s < n; ++s) d[s] = g[s] - g[(s-1+n) % n];
+                        faces();
+                    }
+                    for (int s = 0; s < n; ++s) {
+                        g[s] *= coeff;
+                        if (g[s] * (f[(s+1) % n] - f[s]) < 0.0) g[s] = 0.0;
+                    }
+                    for (int s = 0; s < n; ++s)
+                        cell(field.x, s) = f[s] + g[s] - g[(s-1+n) % n];
+                    if (dir == 2) field.x[a][b][km-1] = field.x[a][b][0];
+                }
+            }
+        }
+    }
+}
+
+
+// ============================================================================
 // Shapiro (1-2-1) wiggle-damping filter — Array (3-D) overload
 // ============================================================================
 void AtomUtils::damp_wiggles(Array& field,

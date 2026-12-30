@@ -49,6 +49,7 @@ void cImpactModel::SetDefaultConfig() {
   use_balanced_boundary = true;
   shapiro_radial_velocity = 1.0;
   use_unsmoothed_dust_heat = false;
+  dust_heat_filter_order = 2;
   use_frozen_neighbours = true;
   use_balanced_state = true;
   use_coriolis = true;
