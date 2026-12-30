@@ -49,7 +49,7 @@ void cImpactModel::SetDefaultConfig() {
   use_balanced_boundary = true;
   shapiro_radial_velocity = 1.0;
   use_unsmoothed_dust_heat = false;
-  use_frozen_neighbours = false;
+  use_frozen_neighbours = true;
   use_balanced_state = true;
   use_coriolis = true;
   omega = 7.29e-05;

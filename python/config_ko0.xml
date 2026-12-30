@@ -54,6 +54,7 @@
         <cell_relax_tau>5.0</cell_relax_tau>  <!-- e-folding time in seconds for the cell relaxation (smaller = stronger; only the zonal mean is nudged, so u_pert is preserved) (double) -->
         <dt>0.002</dt>
         <damp_interval>0</damp_interval>
+        <use_frozen_neighbours>false</use_frozen_neighbours>  <!-- value of the old default, kept so that this run can be repeated (bool) -->
         <nm>250</nm>  <!-- max number of time steps per run (int) -->
         <nm_last>0</nm_last>  <!-- absolute step count from previous run (0 = fresh start) (int) -->
         <n_print_max>250</n_print_max>  <!-- number of time steps before printing results (int) -->

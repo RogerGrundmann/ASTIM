@@ -1,4 +1,4 @@
-<!-- config_plumebal3d.xml (basic run) for run_plumefrz.sh: 1000 steps (61 s), neighbouring cells read from a copy of the state, no 3D files --><astim>    <common>
+<!-- BASIC RUN of ASTIM since 2026-12-30 (run_plumefrz.sh): impact, corrected background, neighbouring cells read from a copy of the state, 1000 steps (61 s), no 3D files, for a program with 61 levels (top at 30 km) --><astim>    <common>
         <bathymetry_path>../data/Paleotopography</bathymetry_path>  <!--  (string) -->
         <BathymetrySuffix>Ma_Golonka.xyz</BathymetrySuffix>  <!--  (string) -->
         <verbose>true</verbose>  <!--  (bool) -->

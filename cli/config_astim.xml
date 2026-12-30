@@ -43,7 +43,7 @@
         <use_balanced_boundary>true</use_balanced_boundary>  <!-- density conditions at the lid, the ground and terrain corners act on the deviation from the balanced start density; needs use_vertical_balance (false = original, on the density change itself) (bool) -->
         <shapiro_radial_velocity>1.0</shapiro_radial_velocity>  <!-- strength multiplier for the radial Shapiro pass on u/v/w (1.0 = original, 0.0 = off) (double) -->
         <use_unsmoothed_dust_heat>false</use_unsmoothed_dust_heat>  <!-- leave temperature and dust out of the smoothing every damp_interval steps (false = original, all fields smoothed) (bool) -->
-        <use_frozen_neighbours>false</use_frozen_neighbours>  <!-- read the neighbouring cells from a copy of the state at the start of the time step, results then independent of the number of threads (false = original, from the arrays being changed) (bool) -->
+        <use_frozen_neighbours>true</use_frozen_neighbours>  <!-- read the neighbouring cells from a copy of the state at the start of the time step, results then independent of the number of threads (false = original, from the arrays being changed) (bool) -->
         <use_balanced_state>true</use_balanced_state>  <!-- give the initial density field the meridional structure that balances the prescribed jet (bool) -->
         <use_coriolis>true</use_coriolis>  <!-- include the Coriolis force (traditional approximation) (bool) -->
         <omega>7.29e-05</omega>  <!-- angular velocity of the earth in rad/s (double) -->

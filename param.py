@@ -210,7 +210,7 @@ def main():
 # threads (ASTIM-THREADS). use_frozen_neighbours = true reads the neighbours from a copy
 # of the state, for all cells alike.
 
-            ('use_frozen_neighbours', 'read the neighbouring cells from a copy of the state at the start of the time step, results then independent of the number of threads (false = original, from the arrays being changed)', 'bool', False),
+            ('use_frozen_neighbours', 'read the neighbouring cells from a copy of the state at the start of the time step, results then independent of the number of threads (false = original, from the arrays being changed)', 'bool', True),
 
             ('use_balanced_state', 'give the initial density field the meridional structure that balances the prescribed jet', 'bool', True),
 
