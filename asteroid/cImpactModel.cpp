@@ -171,8 +171,8 @@ void cImpactModel::Run(){
             damp_wiggles(f, nullptr, true, false, false, 0.5 * shapiro_radial_velocity);
     };
 
-    // Smoothing of t and r. With use_thermal_pressure it acts on the deviation from
-    // the balanced start state: smoothing the state itself would leave a force.
+    // Smoothing of t and r. With use_thermal_pressure (t also with use_buoyancy) it acts on
+    // the deviation from the balanced start state: smoothing the state itself would leave a force.
     // order 2: the 1-2-1 filter; higher: filter_ripples
     auto damp_deviation = [&](Array& f, const std::vector<double>& ref, int order = 2){
         auto shift = [&](double sign){
@@ -227,6 +227,12 @@ void cImpactModel::Run(){
         // the bare perturbation, i.e. ~1013 hPa and ~1.2 kg/m³ too low.
         InitVariables(*this).initHydrostaticBackground(false);
         InitVariables(*this).initVerticalBalance();
+    }
+
+    if(use_buoyancy && t_ref.empty()){
+        std::cerr << "ERROR: use_buoyancy needs use_vertical_balance, use_basic_circulation and "
+                     "use_balanced_state" << std::endl;
+        std::abort();
     }
 
     MachNumber();
@@ -827,7 +833,7 @@ void cImpactModel::resetWindRates(){
     // Ground and rock are closed walls for the pressure force: the deviation from the
     // balanced start state has no gradient into them. Their stored values are not used:
     // the ground keeps its start values, rock holds the reflection table's.
-    const bool thermal = !t_ref.empty();
+    const bool thermal = !r_ref.empty();
     const std::vector<double>& R0 = thermal ? r_ref : r_bal;
     const double g = 1.0 / kappa;
     const double cor = use_coriolis ? get_coriolis_coeff() : 0.0;
@@ -871,7 +877,7 @@ void cImpactModel::resetWindRates(){
                     ref_r   = (R0[(i+1)*jm + j] - R0[(i-1)*jm + j]) / (2.0 * dr);
                     ref_the = (R0[i*jm + j+1] - R0[i*jm + j-1]) / (2.0 * dthe * rm);
                 }
-                zu.x[i][j][k] = - adv(u) + (vv*vv + ww*ww) / rm - a * ref_r + u_hold
+                zu.x[i][j][k] = - adv(u) + (vv*vv + ww*ww) / rm - a * ref_r + u_hold + buoyancy(i, j, k)
                                 + force(1, 0, 0) / (2.0 * dr);
                 zv.x[i][j][k] = - adv(v) - (uu*vv - ww*ww*cotthe) / rm - a * ref_the + cor_v * ww
                                 + force(0, 1, 0) / (2.0 * dthe * rm);

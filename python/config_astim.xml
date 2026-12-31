@@ -35,7 +35,7 @@
         <rate_limit>1.0</rate_limit>  <!-- bound of the limiter for the stored rates zt, zr, zu, zv, zw, zc (non-dim) (double) -->
         <use_expansion_cooling>false</use_expansion_cooling>  <!-- air cools when it expands and warms when compressed (false = original, temperature only carried by the wind) (bool) -->
         <use_shock_solver>false</use_shock_solver>  <!-- solve with finite volumes that conserve mass, momentum and energy, for strong waves (false = original wave solver) (bool) -->
-        <use_buoyancy>false</use_buoyancy>  <!-- with use_shock_solver: true air density at every height, light air is pushed up (false = density relative to the background, no buoyancy) (bool) -->
+        <use_buoyancy>false</use_buoyancy>  <!-- light air is pushed up: in the wave solver a lift by the temperature above the start state, with use_shock_solver true air density at every height (false = no buoyancy) (bool) -->
         <use_coriolis_derivatives>true</use_coriolis_derivatives>  <!-- include the Coriolis force in the acceleration derivatives (density equation, wind advection); needs use_coriolis (false = original, left out) (bool) -->
         <use_full_density_rate>false</use_full_density_rate>  <!-- start value of the density rate with the divergence times 1 + r (false = original, times r) (bool) -->
         <use_coriolis_start_rates>true</use_coriolis_start_rates>  <!-- start values of the wind rates dv/dt, dw/dt with the Coriolis force; needs use_coriolis (false = original, left out) (bool) -->

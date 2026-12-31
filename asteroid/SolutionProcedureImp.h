@@ -470,7 +470,7 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
     // A = (1-g)*t/r_c, g = 1/kappa, r' = r - r_ref, t' = t - t_ref (see
     // cImpactModel::thermalForce): its space derivatives, and xt_* = dX/dt.
     double xt_r = 0.0, xt_the = 0.0, xt_phi = 0.0;
-    if(!m.t_ref.empty()){
+    if(!m.r_ref.empty()){
         const int jm = m.jm;
         const std::vector<double>& Rr = m.r_ref;
         const std::vector<double>& Tr = m.t_ref;
@@ -512,6 +512,17 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
     if(!m.u_bal.empty()){
         d2udrdt   += m.u_bal_dr[i*m.jm + j];
         d2udthedt += m.u_bal_dthe[i*m.jm + j];
+    }
+
+    // Buoyancy g*(t/t_ref - 1) in du/dt (use_buoyancy): its space derivatives. Its time
+    // derivative goes into fu below. Taken as differences of t/t_ref, so that they
+    // vanish exactly in the start state.
+    if(!m.lift.empty()){
+        const double* const B = &m.lift[i*m.jm + j];
+        const int jm = m.jm;
+        d2udrdt   += (B[jm]*t_nb[i+1][j][k] - B[-jm]*t_nb[i-1][j][k])/(2.0 * dr);
+        d2udthedt += (B[1]*t_nb[i][j+1][k] - B[-1]*t_nb[i][j-1][k])/(2.0 * dthe);
+        d2udphidt += B[0]*dtdphi;
     }
 
     // Space derivatives of the Coriolis part of dv/dt = + C cos(the) w and
@@ -679,11 +690,13 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
         m.fw.x[i][j][k] += dtdt * drdphi/(r_c * rmsinthe);
     }
 
-    if(!m.t_ref.empty()){
+    if(!m.r_ref.empty()){
         m.fu.x[i][j][k] -= xt_r;
         m.fv.x[i][j][k] -= xt_the;
         m.fw.x[i][j][k] -= xt_phi;
     }
+
+    if(!m.lift.empty()) m.fu.x[i][j][k] -= m.lift[i*m.jm + j] * dtdt;
 
     m.fc.x[i][j][k] =
         dcdr * dudt

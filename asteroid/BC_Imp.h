@@ -90,7 +90,7 @@ inline void BC_Imp::bcRadius()
                     auto dev = [&](int i){ return F.x[i][j][k] - (ref.empty() ? 0.0 : ref[i*jm + j]); };
                     F.x[0][j][k] = (ref.empty() ? 0.0 : ref[j]) + c43 * dev(1) - c13 * dev(2);
                 };
-                ground(m.r, m.t_ref.empty() ? m.r_bal : m.r_ref);
+                ground(m.r, m.r_ref.empty() ? m.r_bal : m.r_ref);
                 ground(m.t, m.t_ref);
             }
             for(int f = 0; f < ni; f++){

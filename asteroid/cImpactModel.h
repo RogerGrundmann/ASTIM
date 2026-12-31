@@ -239,9 +239,15 @@ private:
     std::vector<double> u_bal, u_bal_dr, u_bal_dthe;
     // The balanced density itself, [i*jm + j]; empty unless use_balanced_boundary.
     std::vector<double> r_bal;
-    // Balanced start state (density change, temperature), [i*jm + j]; empty unless
-    // use_thermal_pressure.
+    // Balanced start state (density change, temperature), [i*jm + j]. Both are filled with
+    // use_thermal_pressure or use_shock_solver, t_ref alone with use_buoyancy.
     std::vector<double> r_ref, t_ref;
+    // use_buoyancy in the wave solver: g/t_ref (non-dim), [i*jm + j]; empty otherwise.
+    // The lift is g*(t/t_ref - 1), zero in the start state.
+    std::vector<double> lift;
+    double buoyancy(int i, int j, int k) const {
+        return lift.empty() ? 0.0 : lift[i*jm + j] * (t.x[i][j][k] - t_ref[i*jm + j]);
+    }
     // Extra force of use_thermal_pressure at an interior cell (start rates only;
     // the solver uses its derivatives).
     void thermalForce(int i, int j, int k, double& fr, double& fthe, double& fphi);

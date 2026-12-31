@@ -438,6 +438,11 @@ inline void InitVariables::initVerticalBalance(){
     };
     if(m.use_balanced_boundary) m.r_bal = rb;
     if(m.use_thermal_pressure || m.use_shock_solver){ m.r_ref = rb; m.t_ref = tb; }
+    if(m.use_buoyancy && !m.use_shock_solver){                          // the finite volumes have their own
+        m.t_ref = tb;
+        m.lift.resize(im*jm);
+        for(int c = 0; c < im*jm; c++) m.lift[c] = m.g * m.L_atm / (m.a_0 * m.a_0) / tb[c];
+    }
     m.u_bal.assign(im*jm, 0.0);
     m.u_bal_dr = m.u_bal_dthe = m.u_bal;
     double max_f = 0.0;
@@ -595,6 +600,7 @@ inline void InitVariables::initVelocity(){
                         * m.t.x[i][j][k] / r_c);
 //                        * a2/r_c);
                     if(vertical_balance) a += dt_start * m.u_bal[i*m.jm + j];
+                    a += dt_start * m.buoyancy(i, j, k);
 
                     b = m.v.x[i][j][k] - dt_start * (m.u.x[i][j][k] / dr2
                         * (v_nb[i+1][j][k] - v_nb[i-1][j][k])
@@ -638,7 +644,7 @@ inline void InitVariables::initVelocity(){
                     // fresh copy every iteration on top of the one a already
                     // carried, so with iter_max = 10 the initial wind came out
                     // at 11x the prescribed profile.
-                    if(!m.t_ref.empty()){
+                    if(!m.r_ref.empty()){
                         double f_r = 0.0, f_the = 0.0, f_phi = 0.0;
                         m.thermalForce(i, j, k, f_r, f_the, f_phi);
                         a += dt_start * f_r;  b += dt_start * f_the;  cc += dt_start * f_phi;
@@ -722,6 +728,7 @@ inline void InitVariables::initVelocity(){
                            * m.w.x[i][j][k]) / rm
                            - m.t.x[i][j][k] / r_c * drdr;
                     if(vertical_balance) dudt += m.u_bal[i*m.jm + j];
+                    dudt += m.buoyancy(i, j, k);
                     dvdt = - m.u.x[i][j][k] * dvdr - m.v.x[i][j][k] * dvdthe / rm
                            - m.w.x[i][j][k] * dvdphi / rmsinthe
                            - (m.u.x[i][j][k] * m.v.x[i][j][k] - m.w.x[i][j][k]
@@ -741,7 +748,7 @@ inline void InitVariables::initVelocity(){
                         dwdt -= cor * m.v.x[i][j][k];
                     }
 
-                    if(!m.t_ref.empty()){
+                    if(!m.r_ref.empty()){
                         double f_r = 0.0, f_the = 0.0, f_phi = 0.0;
                         m.thermalForce(i, j, k, f_r, f_the, f_phi);
                         dudt += f_r;  dvdt += f_the;  dwdt += f_phi;

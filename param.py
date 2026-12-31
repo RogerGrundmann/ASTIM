@@ -156,8 +156,12 @@ def main():
 # With use_buoyancy = true the finite volumes hold the true mass of the air, background
 # density times 1 + r. Gravity then acts against the balanced start state: air that is
 # lighter than its surroundings is pushed up, and waves grow in the thin upper air.
+# In the wave solver, whose density change is that of a sound wave and does not contain
+# the lightness of hot air, it adds the lift g*(t/t_start - 1) to the vertical equation
+# (ASTIM-BUOYANCY). Smoothing and boundary conditions of t then act on the deviation
+# from the start temperature. Rising air does not cool. It needs use_vertical_balance.
 
-            ('use_buoyancy', 'with use_shock_solver: true air density at every height, light air is pushed up (false = density relative to the background, no buoyancy)', 'bool', False),
+            ('use_buoyancy', 'light air is pushed up: in the wave solver a lift by the temperature above the start state, with use_shock_solver true air density at every height (false = no buoyancy)', 'bool', False),
 
 # Two gaps left in the density equation after that (ASTIM-RGAP). The Coriolis
 # force acts in the wind equations but was left out of the same space derivatives,
