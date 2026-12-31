@@ -42,6 +42,7 @@ void cImpactModel::SetDefaultConfig() {
   use_expansion_cooling = false;
   use_shock_solver = false;
   use_buoyancy = false;
+  buoyancy_start = 0;
   use_coriolis_derivatives = true;
   use_full_density_rate = false;
   use_coriolis_start_rates = true;

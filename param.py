@@ -163,6 +163,13 @@ def main():
 
             ('use_buoyancy', 'light air is pushed up: in the wave solver a lift by the temperature above the start state, with use_shock_solver true air density at every height (false = no buoyancy)', 'bool', False),
 
+# The bound of the stored rates cuts down the blast of the impact, and would cut the lift
+# as well (ASTIM-BUOYANCY). With buoyancy_start = N the lift of the wave solver sets in
+# after step N, e.g. in a run resumed there with a higher rate_limit. Smoothing and boundary
+# conditions of t act on the deviation from the start temperature from the beginning.
+
+            ('buoyancy_start', 'with use_buoyancy in the wave solver: the lift sets in after this time step (0 = from the start)', 'int', 0),
+
 # Two gaps left in the density equation after that (ASTIM-RGAP). The Coriolis
 # force acts in the wind equations but was left out of the same space derivatives,
 # so the density equation does not see its divergence. And the start value of dr/dt

@@ -520,7 +520,7 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
     // Buoyancy g*(t/t_ref - 1) in du/dt (use_buoyancy): its space derivatives. Its time
     // derivative goes into fu below. Taken as differences of t/t_ref, so that they
     // vanish exactly in the start state.
-    if(!m.lift.empty()){
+    if(m.lift_on()){
         const double* const B = &m.lift[i*m.jm + j];
         const int jm = m.jm;
         d2udrdt   += (B[jm]*t_nb[i+1][j][k] - B[-jm]*t_nb[i-1][j][k])/(2.0 * dr);
@@ -699,7 +699,7 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
         m.fw.x[i][j][k] -= xt_phi;
     }
 
-    if(!m.lift.empty()) m.fu.x[i][j][k] -= m.lift[i*m.jm + j] * dtdt;
+    if(m.lift_on()) m.fu.x[i][j][k] -= m.lift[i*m.jm + j] * dtdt;
 
     m.fc.x[i][j][k] =
         dcdr * dudt

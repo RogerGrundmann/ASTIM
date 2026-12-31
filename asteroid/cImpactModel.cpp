@@ -271,6 +271,10 @@ void cImpactModel::Run(){
 
         auto begin = std::chrono::high_resolution_clock::now();
 
+        // The solver steps only the change of the lift, so its value goes into the stored
+        // rate of the vertical wind once when it sets in.
+        if(buoyancy_start > 0 && n == buoyancy_start + 1) addLiftToRate();
+
         if(shock) shock->step();
         else {
             SolutionProcedureImp(*this).run();                              // solving 2. order differential equations by the 4.step Runge-Kutta solver
@@ -789,6 +793,17 @@ void cImpactModel::thermalForce(int i, int j, int k, double& fr, double& fthe, d
     fr   = (A * (R(i+1,j,k) - R(i-1,j,k)) - g * (T(i+1,j,k) - T(i-1,j,k))) / (2.0 * dr);
     fthe = (A * (R(i,j+1,k) - R(i,j-1,k)) - g * (T(i,j+1,k) - T(i,j-1,k))) / (2.0 * dthe * rm);
     fphi = (A * (R(i,j,k+1) - R(i,j,k-1)) - g * (T(i,j,k+1) - T(i,j,k-1))) / (2.0 * dphi * rms);
+}
+/*
+*
+*/
+void cImpactModel::addLiftToRate(){
+    if(!lift_on()) return;
+    #pragma omp parallel for collapse(2) schedule(static)
+    for(int i = 1; i < im-1; i++)
+        for(int j = 1; j < jm-1; j++)
+            for(int k = 1; k < km-1; k++)
+                if(h.x[i][j][k] != 1.0) zu.x[i][j][k] += buoyancy(i, j, k);
 }
 /*
 *

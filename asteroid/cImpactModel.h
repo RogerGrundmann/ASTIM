@@ -245,8 +245,11 @@ private:
     // use_buoyancy in the wave solver: g/t_ref (non-dim), [i*jm + j]; empty otherwise.
     // The lift is g*(t/t_ref - 1), zero in the start state.
     std::vector<double> lift;
+    // It acts in the steps after buoyancy_start.
+    bool lift_on() const { return !lift.empty() && n > buoyancy_start; }
+    void addLiftToRate();
     double buoyancy(int i, int j, int k) const {
-        return lift.empty() ? 0.0 : lift[i*jm + j] * (t.x[i][j][k] - t_ref[i*jm + j]);
+        return !lift_on() ? 0.0 : lift[i*jm + j] * (t.x[i][j][k] - t_ref[i*jm + j]);
     }
     // Extra force of use_thermal_pressure at an interior cell (start rates only;
     // the solver uses its derivatives).
