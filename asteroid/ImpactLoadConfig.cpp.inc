@@ -55,6 +55,7 @@
     Config::FillBoolWithElement(elem_asteroid, "use_unsmoothed_dust_heat", use_unsmoothed_dust_heat);
     Config::FillIntWithElement(elem_asteroid, "dust_heat_filter_order", dust_heat_filter_order);
     Config::FillBoolWithElement(elem_asteroid, "use_frozen_neighbours", use_frozen_neighbours);
+    Config::FillBoolWithElement(elem_asteroid, "use_common_stages", use_common_stages);
     Config::FillBoolWithElement(elem_asteroid, "use_balanced_state", use_balanced_state);
     Config::FillBoolWithElement(elem_asteroid, "use_coriolis", use_coriolis);
     Config::FillDoubleWithElement(elem_asteroid, "omega", omega);

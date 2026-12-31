@@ -50,6 +50,7 @@ double shapiro_radial_velocity;
 bool use_unsmoothed_dust_heat;
 int dust_heat_filter_order;
 bool use_frozen_neighbours;
+bool use_common_stages;
 bool use_balanced_state;
 bool use_coriolis;
 double omega;

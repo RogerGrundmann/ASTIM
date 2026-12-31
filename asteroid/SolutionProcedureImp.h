@@ -81,6 +81,9 @@ public:
 
 private:
 
+    // The same step with all cells going through the stages together (use_common_stages).
+    void runCommonStages();
+
     cImpactModel& m;
 
     // Where RK_RHS reads the neighbours of a cell (t, r, u, v, w, c): the working arrays,
@@ -747,8 +750,64 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
 // is private per thread. Inside the loop body, RK_RHS is invoked between RK
 // substages to refresh the per-cell coefficient arrays K_*/K_d*/f_*.
 // =============================================================================
+inline void SolutionProcedureImp::runCommonStages(){
+    const int im = m.im, jm = m.jm, km = m.km;
+    const double dt = m.dt;
+    Array* const X[6]  = { &m.t,   &m.r,   &m.u,   &m.v,   &m.w,   &m.c };
+    Array* const Z[6]  = { &m.zt,  &m.zr,  &m.zu,  &m.zv,  &m.zw,  &m.zc };
+    Array* const Xn[6] = { &m.tn,  &m.rn,  &m.un,  &m.vn,  &m.wn,  &m.cn };
+    Array* const Zn[6] = { &m.ztn, &m.zrn, &m.zun, &m.zvn, &m.zwn, &m.zcn };
+    Array* const K[6]  = { &m.K_t,  &m.K_r,  &m.K_u,  &m.K_v,  &m.K_w,  &m.K_c };
+    Array* const Kd[6] = { &m.K_dt, &m.K_dr, &m.K_du, &m.K_dv, &m.K_dw, &m.K_dc };
+    Array* const f[6]  = { &m.ft,   &m.fr,   &m.fu,   &m.fv,   &m.fw,   &m.fc };
+    Array* const X0 = m.start_state;
+    Array* const Z0 = m.start_state + 6;
+    for(int q = 0; q < 12; q++)
+        if(!m.start_state[q].x) m.start_state[q].initArray(im, jm, km, 0.0);
+
+    const double weight[4] = { dt/6.0, dt/3.0, dt/3.0, dt/6.0 };
+    const double ahead[3]  = { 0.5*dt, 0.5*dt, dt };                    // from the start to the next stage
+
+    for(int s = 0; s < 4; s++){
+        for(int q = 0; q < 6; q++){
+            m.freezeNeighbours(q, *X[q]);
+            nb[q] = m.nb_state[q].x;
+        }
+        #pragma omp parallel for schedule(static)
+        for(int i = 1; i < im-1; i++)
+            for(int j = 1; j < jm-1; j++)
+                for(int k = 1; k < km-1; k++){
+                    RK_RHS(i, j, k);                                    // at the state of this stage
+                    for(int q = 0; q < 6; q++){
+                        double& x = X[q]->x[i][j][k];
+                        double& z = Z[q]->x[i][j][k];
+                        const double dx = z;
+                        const double dz = - K[q]->x[i][j][k] * x - Kd[q]->x[i][j][k] * z - f[q]->x[i][j][k];
+                        if(s == 0){
+                            X0[q].x[i][j][k] = Xn[q]->x[i][j][k] = x;
+                            Z0[q].x[i][j][k] = Zn[q]->x[i][j][k] = z;
+                        }
+                        Xn[q]->x[i][j][k] += weight[s] * dx;
+                        Zn[q]->x[i][j][k] += weight[s] * dz;
+                        if(s < 3){
+                            x = X0[q].x[i][j][k] + ahead[s] * dx;
+                            z = Z0[q].x[i][j][k] + ahead[s] * dz;
+                        }
+                    }
+                }
+    }
+}
+
+
 inline void SolutionProcedureImp::run(){
     cout << endl << "      ASTIM: solveRungeKutta begin ......................." << endl;
+
+    if(m.use_common_stages){
+        runCommonStages();
+        m.restoreVariables(1.0);
+        cout << "      ASTIM: solveRungeKutta end ......................." << endl;
+        return;
+    }
 
     const int im = m.im, jm = 181, km = 361;
     const double dt = m.dt;

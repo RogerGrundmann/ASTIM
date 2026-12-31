@@ -488,6 +488,15 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.use_frozen_neighbours = <bool> value
     
+    property use_common_stages:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_common_stages
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_common_stages = <bool> value
+    
     property use_balanced_state:
         def __get__(Impact self):
             self._check_alive()

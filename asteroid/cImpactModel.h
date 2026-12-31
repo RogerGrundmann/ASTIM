@@ -254,6 +254,8 @@ private:
     // Copies of t, r, u, v, w, c for use_frozen_neighbours; allocated at the first use.
     Array nb_state[6];
     void freezeNeighbours(int f, const Array& a);
+    // State and rates at the start of the step for use_common_stages; allocated at the first use.
+    Array start_state[12];
 };
 
 #endif

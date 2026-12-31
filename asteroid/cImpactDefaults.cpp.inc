@@ -51,6 +51,7 @@ void cImpactModel::SetDefaultConfig() {
   use_unsmoothed_dust_heat = false;
   dust_heat_filter_order = 2;
   use_frozen_neighbours = true;
+  use_common_stages = false;
   use_balanced_state = true;
   use_coriolis = true;
   omega = 7.29e-05;

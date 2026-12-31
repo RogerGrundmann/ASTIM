@@ -222,6 +222,14 @@ def main():
 
             ('use_frozen_neighbours', 'read the neighbouring cells from a copy of the state at the start of the time step, results then independent of the number of threads (false = original, from the arrays being changed)', 'bool', True),
 
+# With frozen neighbours each cell goes through the four Runge-Kutta stages against
+# neighbours held at the start of the step, which brakes every motion in proportion to
+# the time step (ASTIM-STEPBRAKE). use_common_stages = true takes all cells through the
+# stages together, so that the neighbours belong to the same stage. Boundary cells are
+# still updated once per step. Independent of the number of threads as well.
+
+            ('use_common_stages', 'all cells go through the four Runge-Kutta stages together, no braking by the time step (false = each cell on its own against the start of the step)', 'bool', False),
+
             ('use_balanced_state', 'give the initial density field the meridional structure that balances the prescribed jet', 'bool', True),
 
             ('use_coriolis', 'include the Coriolis force (traditional approximation)', 'bool', True),
