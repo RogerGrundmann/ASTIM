@@ -600,7 +600,6 @@ inline void InitVariables::initVelocity(){
                         * m.t.x[i][j][k] / r_c);
 //                        * a2/r_c);
                     if(vertical_balance) a += dt_start * m.u_bal[i*m.jm + j];
-                    a += dt_start * m.buoyancy(i, j, k);
 
                     b = m.v.x[i][j][k] - dt_start * (m.u.x[i][j][k] / dr2
                         * (v_nb[i+1][j][k] - v_nb[i-1][j][k])
