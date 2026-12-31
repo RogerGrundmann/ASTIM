@@ -1,4 +1,4 @@
-<!-- The basic run (config_plumefrz.xml) with use_common_stages (run_plumecom.sh, ASTIM-STEPBRAKE) --><astim>    <common>
+<!-- BASIC RUN of ASTIM since 2026-12-31 (run_plumecom.sh): impact, corrected background, all cells through the Runge-Kutta stages together (ASTIM-STEPBRAKE), 1000 steps (61 s), no 3D files, for a program with 61 levels (top at 30 km) --><astim>    <common>
         <bathymetry_path>../data/Paleotopography</bathymetry_path>  <!--  (string) -->
         <BathymetrySuffix>Ma_Golonka.xyz</BathymetrySuffix>  <!--  (string) -->
         <verbose>true</verbose>  <!--  (bool) -->

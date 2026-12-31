@@ -45,7 +45,7 @@
         <use_unsmoothed_dust_heat>false</use_unsmoothed_dust_heat>  <!-- leave temperature and dust out of the smoothing every damp_interval steps (false = original, all fields smoothed) (bool) -->
         <dust_heat_filter_order>2</dust_heat_filter_order>  <!-- order of the smoothing of dust and temperature: 2 = original 1-2-1 filter, 4, 6, ... = damps ripples only (int) -->
         <use_frozen_neighbours>true</use_frozen_neighbours>  <!-- read the neighbouring cells from a copy of the state at the start of the time step, results then independent of the number of threads (false = original, from the arrays being changed) (bool) -->
-        <use_common_stages>false</use_common_stages>  <!-- all cells go through the four Runge-Kutta stages together, no braking by the time step (false = each cell on its own against the start of the step) (bool) -->
+        <use_common_stages>true</use_common_stages>  <!-- all cells go through the four Runge-Kutta stages together, no braking by the time step (false = original, each cell on its own) (bool) -->
         <use_balanced_state>true</use_balanced_state>  <!-- give the initial density field the meridional structure that balances the prescribed jet (bool) -->
         <use_coriolis>true</use_coriolis>  <!-- include the Coriolis force (traditional approximation) (bool) -->
         <omega>7.29e-05</omega>  <!-- angular velocity of the earth in rad/s (double) -->

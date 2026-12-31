@@ -49,6 +49,7 @@
         <pulse_strength>0.02</pulse_strength>
         <dt>0.002</dt>
         <damp_interval>5</damp_interval>
+        <use_common_stages>false</use_common_stages>  <!-- value of the old default, kept so that this run can be repeated (bool) -->
         <nm>100</nm>  <!-- max number of time steps per run (int) -->
         <nm_last>0</nm_last>  <!-- absolute step count from previous run (0 = fresh start) (int) -->
         <n_print_max>100</n_print_max>  <!-- number of time steps before printing results (int) -->

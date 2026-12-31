@@ -228,7 +228,7 @@ def main():
 # stages together, so that the neighbours belong to the same stage. Boundary cells are
 # still updated once per step. Independent of the number of threads as well.
 
-            ('use_common_stages', 'all cells go through the four Runge-Kutta stages together, no braking by the time step (false = each cell on its own against the start of the step)', 'bool', False),
+            ('use_common_stages', 'all cells go through the four Runge-Kutta stages together, no braking by the time step (false = original, each cell on its own)', 'bool', True),
 
             ('use_balanced_state', 'give the initial density field the meridional structure that balances the prescribed jet', 'bool', True),
 

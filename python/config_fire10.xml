@@ -57,6 +57,7 @@
         <dt>0.002</dt>
         <damp_interval>0</damp_interval>
         <use_frozen_neighbours>false</use_frozen_neighbours>  <!-- value of the old default, kept so that this run can be repeated (bool) -->
+        <use_common_stages>false</use_common_stages>  <!-- value of the old default, kept so that this run can be repeated (bool) -->
         <nm>5000</nm>  <!-- max number of time steps per run (int) -->
         <nm_last>0</nm_last>  <!-- absolute step count from previous run (0 = fresh start) (int) -->
         <n_print_max>500</n_print_max>  <!-- number of time steps before printing results (int) -->

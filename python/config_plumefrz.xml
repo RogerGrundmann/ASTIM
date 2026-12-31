@@ -1,4 +1,4 @@
-<!-- BASIC RUN of ASTIM since 2026-12-30 (run_plumefrz.sh): impact, corrected background, neighbouring cells read from a copy of the state, 1000 steps (61 s), no 3D files, for a program with 61 levels (top at 30 km) --><astim>    <common>
+<!-- Basic run of ASTIM on 2026-12-30 and 31, replaced by config_plumecom.xml (run_plumefrz.sh): impact, corrected background, neighbouring cells read from a copy of the state, 1000 steps (61 s), no 3D files, for a program with 61 levels (top at 30 km) --><astim>    <common>
         <bathymetry_path>../data/Paleotopography</bathymetry_path>  <!--  (string) -->
         <BathymetrySuffix>Ma_Golonka.xyz</BathymetrySuffix>  <!--  (string) -->
         <verbose>true</verbose>  <!--  (bool) -->
@@ -43,6 +43,7 @@
         <use_cell_relaxation>true</use_cell_relaxation>  <!-- relax the zonal-mean meridional circulation toward the prescribed Hadley/Ferrel/polar cells so they persist (bool) -->
         <cell_relax_tau>5.0</cell_relax_tau>  <!-- e-folding time in seconds for the cell relaxation (smaller = stronger; only the zonal mean is nudged, so u_pert is preserved) (double) -->
         <use_frozen_neighbours>true</use_frozen_neighbours>  <!-- ASTIM-THREADS (bool) -->
+        <use_common_stages>false</use_common_stages>  <!-- value of the old default, kept so that this run can be repeated (bool) -->
         <nm>1000</nm>  <!-- max number of time steps per run (int) -->
         <nm_last>0</nm_last>  <!-- absolute step count from previous run (0 = fresh start) (int) -->
         <n_print_max>100</n_print_max>  <!-- number of time steps before printing results (int) -->
