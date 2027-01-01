@@ -37,6 +37,7 @@ bool use_continuity_rate;
 int continuity_interval;
 bool use_momentum_rate;
 bool use_advection_rate;
+bool use_closed_ground;
 bool use_thermal_pressure;
 double rate_limit;
 bool use_expansion_cooling;

@@ -42,6 +42,7 @@
     Config::FillIntWithElement(elem_asteroid, "continuity_interval", continuity_interval);
     Config::FillBoolWithElement(elem_asteroid, "use_momentum_rate", use_momentum_rate);
     Config::FillBoolWithElement(elem_asteroid, "use_advection_rate", use_advection_rate);
+    Config::FillBoolWithElement(elem_asteroid, "use_closed_ground", use_closed_ground);
     Config::FillBoolWithElement(elem_asteroid, "use_thermal_pressure", use_thermal_pressure);
     Config::FillDoubleWithElement(elem_asteroid, "rate_limit", rate_limit);
     Config::FillBoolWithElement(elem_asteroid, "use_expansion_cooling", use_expansion_cooling);

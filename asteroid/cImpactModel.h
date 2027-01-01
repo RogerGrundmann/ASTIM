@@ -144,6 +144,9 @@ private:
     void resetWindRates();
     // Set zt and zc in the interior air cells to what the wind carries (use_advection_rate).
     void resetAdvectionRates();
+    // Ground level as a closed wall (use_closed_ground): no vertical wind, and with advance
+    // one time step of the equations along the ground for the other fields.
+    void closeGround(bool advance);
     // Relax the zonal mean of u/v toward u_cell_ref/v_cell_ref each step, uniform
     // across longitude, so the impact departure (u_pert) is preserved.
     void relaxCellsToReference();

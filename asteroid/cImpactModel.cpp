@@ -267,6 +267,8 @@ void cImpactModel::Run(){
 
 //    goto Printout;
 
+    if(use_closed_ground && !shock) closeGround(false);
+
     while(n <= n_target){
 
         auto begin = std::chrono::high_resolution_clock::now();
@@ -332,6 +334,8 @@ void cImpactModel::Run(){
             // collapse by relaxing the zonal-mean meridional flow toward them. Runs
             // every step; touches only the mean, so the impact response is preserved.
             relaxCellsToReference();
+
+            if(use_closed_ground) closeGround(true);
         }
 
         MachNumber();
@@ -875,6 +879,74 @@ void cImpactModel::resetAdvectionRates(){
 /*
 *
 */
+void cImpactModel::closeGround(bool advance){
+    for(int j = 0; j < jm; j++)
+        for(int k = 0; k < km; k++)
+            if(h.x[0][j][k] != 1.0) u.x[0][j][k] = un.x[0][j][k] = zu.x[0][j][k] = zun.x[0][j][k] = 0.0;
+    if(!advance) return;
+
+    // The equations of the interior with u = 0. du/dr = u(1)/dr takes from the half cell at
+    // the wall what the centred differences above it gain, so mass and heat are kept.
+    const bool thermal = !r_ref.empty();
+    const std::vector<double>& R0 = thermal ? r_ref : r_bal;
+    const double g   = 1.0 / kappa;
+    const double cor = use_coriolis ? get_coriolis_coeff() : 0.0;
+    const double rm  = rad.z[0];
+    Array* const X[5]  = { &t,   &r,   &c,   &v,   &w };
+    Array* const Z[5]  = { &zt,  &zr,  &zc,  &zv,  &zw };
+    Array* const Xn[5] = { &tn,  &rn,  &cn,  &vn,  &wn };
+    Array* const Zn[5] = { &ztn, &zrn, &zcn, &zvn, &zwn };
+    #pragma omp parallel for schedule(static)
+    for(int j = 1; j < jm-1; j++){
+        const double sinthe   = std::max(0.4, sin(the.z[j]));
+        const double cotthe   = cos(the.z[j]) / sinthe;
+        const double cor_v    = cor * cos(the.z[j]);
+        const double rmsinthe = rm * sinthe;
+        for(int k = 1; k < km-1; k++){
+            if(h.x[0][j][k] == 1.0) continue;
+            const double vv = v.x[0][j][k], ww = w.x[0][j][k];
+            const double a  = t.x[0][j][k] / (1.0 + r.x[0][j][k]);
+            auto D_the = [&](const Array& f){ return (f.x[0][j+1][k] - f.x[0][j-1][k]) / (2.0 * dthe * rm); };
+            auto D_phi = [&](const Array& f){ return (f.x[0][j][k+1] - f.x[0][j][k-1]) / (2.0 * dphi * rmsinthe); };
+            auto adv   = [&](const Array& f){ return vv * D_the(f) + ww * D_phi(f); };
+            // Pressure force on the deviation from the start state; rock is a closed wall.
+            auto diff  = [&](const Array& f, const std::vector<double>& ref, int dj, int dk){
+                auto dev = [&](int s){
+                    const int jj = j + s*dj, kk = k + s*dk;
+                    if(h.x[0][jj][kk] == 1.0) return f.x[0][j][k] - (ref.empty() ? 0.0 : ref[j]);
+                    return f.x[0][jj][kk] - (ref.empty() ? 0.0 : ref[jj]);
+                };
+                return dev(1) - dev(-1);
+            };
+            auto force = [&](int dj, int dk){
+                const double d_r = a * diff(r, R0, dj, dk);
+                return thermal ? - g * (d_r + diff(t, t_ref, dj, dk)) : - d_r;
+            };
+            const double ref_the = R0.empty() ? 0.0 : (R0[j+1] - R0[j-1]) / (2.0 * dthe * rm);
+            const double div = u.x[1][j][k] / dr + vv * cotthe / rm + D_the(v) + D_phi(w);
+            zt.x[0][j][k] = - adv(t) - (use_expansion_cooling ? (kappa - 1.0) * t.x[0][j][k] * div : 0.0);
+            zr.x[0][j][k] = - adv(r) - (1.0 + r.x[0][j][k]) * div;
+            zc.x[0][j][k] = - adv(c);
+            zv.x[0][j][k] = - adv(v) + ww*ww*cotthe / rm - a * ref_the + cor_v * ww
+                            + force(1, 0) / (2.0 * dthe * rm);
+            zw.x[0][j][k] = - adv(w) - vv*ww*cotthe / rm - cor_v * vv
+                            + force(0, 1) / (2.0 * dphi * rmsinthe);
+        }
+    }
+    #pragma omp parallel for schedule(static)
+    for(int j = 1; j < jm-1; j++)
+        for(int k = 1; k < km-1; k++){
+            if(h.x[0][j][k] == 1.0) continue;
+            for(int q = 0; q < 5; q++){
+                X[q]->x[0][j][k] += dt * Z[q]->x[0][j][k];
+                Xn[q]->x[0][j][k] = X[q]->x[0][j][k];
+                Zn[q]->x[0][j][k] = Z[q]->x[0][j][k];
+            }
+        }
+}
+/*
+*
+*/
 void cImpactModel::resetWindRates(){
     // Momentum equation as in InitVariables::initVelocity, with the solver's Coriolis terms.
     // Ground and rock are closed walls for the pressure force: the deviation from the
@@ -911,7 +983,7 @@ void cImpactModel::resetWindRates(){
                     const double here = dev(0);
                     const double up   = rock(1) ? here : dev(1);
                     double down;
-                    if(di == 1 && i == 1) down = (4.0 * here - up) / 3.0;   // ground
+                    if(di == 1 && i == 1 && !use_closed_ground) down = (4.0 * here - up) / 3.0;   // ground
                     else                  down = rock(-1) ? here : dev(-1);
                     return up - down;
                 };

@@ -132,6 +132,13 @@ def main():
 
             ('use_advection_rate', 'set the stored rates of temperature and dust back to the ones the wind gives, every continuity_interval steps (false = original, never)', 'bool', False),
 
+# The ground level was no wall: air flowed up out of the hot ground and brought heat along
+# (ASTIM-BUOYANCY). use_closed_ground = true sets the vertical wind there to zero, and
+# temperature, density, dust and the wind along the ground follow the equations in the
+# ground level. With use_momentum_rate the ground then no longer copies the air above.
+
+            ('use_closed_ground', 'no air, heat or dust passes through the ground, the ground level follows the equations (false = original, ground level open)', 'bool', False),
+
 # The pressure force t/r_c*grad(r) is that of a sound wave, whose warming it contains
 # through the sound speed. Air that is hot for another reason (the impact) exerts no
 # force. use_thermal_pressure = true uses (1/kappa)*(t/r_c*grad(r) + grad(t)) for the
