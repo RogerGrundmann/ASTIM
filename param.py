@@ -139,6 +139,12 @@ def main():
 
             ('use_closed_ground', 'no air, heat or dust passes through the ground, the ground level follows the equations (false = original, ground level open)', 'bool', False),
 
+# Behind every rock face the boundary condition sets density change, wind and stored rates to
+# zero, meant for the inside of the rock. Where a mountain is one cell wide that cell is air,
+# and it was held still (ASTIM-HELDAIR). use_free_mountain_air = true zeroes rock cells only.
+
+            ('use_free_mountain_air', 'air cells beside narrow mountains move freely (false = original, they are held at zero wind and density change)', 'bool', False),
+
 # The pressure force t/r_c*grad(r) is that of a sound wave, whose warming it contains
 # through the sound speed. Air that is hot for another reason (the impact) exerts no
 # force. use_thermal_pressure = true uses (1/kappa)*(t/r_c*grad(r) + grad(t)) for the

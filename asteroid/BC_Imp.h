@@ -191,12 +191,15 @@ inline void BC_Imp::bcMountInterior(){
 
     cout << endl << "      ASTIM: BC_mount_interior begin ......................." << endl;
 
+    // The cell behind a rock face; with use_free_mountain_air only if it is rock itself.
+    auto inside = [&](int i, int j, int k){ return !m.use_free_mountain_air || m.h.x[i][j][k] == 1.0; };
+
     #pragma omp parallel for
     for(int i = 1; i < im-2; i++){
         for(int j = 3; j < jm-2; j++){
             for(int k = 3; k < km-2; k++){
 
-                if(m.h.x[i][j][k] == 1.0){
+                if(m.h.x[i][j][k] == 1.0 && inside(i-1, j, k)){
 
                     m.r.x[i-1][j][k] = 0.0;
                     m.u.x[i-1][j][k] = 0.0;
@@ -214,7 +217,8 @@ inline void BC_Imp::bcMountInterior(){
                 }
 
                 if(((m.h.x[i][j][k] == 1.0)&&(m.h.x[i][j+1][k] == 0.0))
-                    &&((m.h.x[i][j+2][k] == 0.0)&&(m.h.x[i][j+3][k] == 0.0))){  // land north/air
+                    &&((m.h.x[i][j+2][k] == 0.0)&&(m.h.x[i][j+3][k] == 0.0))
+                    && inside(i, j-1, k)){  // land north/air
 
                     m.r.x[i][j-1][k] = 0.0;
                     m.u.x[i][j-1][k] = 0.0;
@@ -230,7 +234,8 @@ inline void BC_Imp::bcMountInterior(){
                 }
 
                 if(((m.h.x[i][j][k] == 1.0)&&(m.h.x[i][j-1][k] == 0.0))
-                    &&((m.h.x[i][j-2][k] == 0.0)&&(m.h.x[i][j-3][k] == 0.0))){  // land north/air
+                    &&((m.h.x[i][j-2][k] == 0.0)&&(m.h.x[i][j-3][k] == 0.0))
+                    && inside(i, j+1, k)){  // land north/air
 
                     m.r.x[i][j+1][k] = 0.0;
                     m.u.x[i][j+1][k] = 0.0;
@@ -246,7 +251,8 @@ inline void BC_Imp::bcMountInterior(){
                 }
 
                 if(((m.h.x[i][j][k] == 1.0)&&(m.h.x[i][j][k+1] == 0.0))
-                    &&((m.h.x[i][j][k+2] == 0.0)&&(m.h.x[i][j][k+3] == 0.0))){  // land east/air
+                    &&((m.h.x[i][j][k+2] == 0.0)&&(m.h.x[i][j][k+3] == 0.0))
+                    && inside(i, j, k-1)){  // land east/air
 
                     m.r.x[i][j][k-1] = 0.0;
                     m.u.x[i][j][k-1] = 0.0;
@@ -262,7 +268,8 @@ inline void BC_Imp::bcMountInterior(){
                 }
 
                 if(((m.h.x[i][j][k] == 1.0)&&(m.h.x[i][j][k-1] == 0.0))
-                    &&((m.h.x[i][j][k-2] == 0.0)&&(m.h.x[i][j][k-3] == 0.0))){  // land east/air
+                    &&((m.h.x[i][j][k-2] == 0.0)&&(m.h.x[i][j][k-3] == 0.0))
+                    && inside(i, j, k+1)){  // land east/air
 
                     m.r.x[i][j][k+1] = 0.0;
                     m.u.x[i][j][k+1] = 0.0;

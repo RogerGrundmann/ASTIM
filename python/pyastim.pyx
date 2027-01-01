@@ -380,6 +380,15 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.use_closed_ground = <bool> value
     
+    property use_free_mountain_air:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_free_mountain_air
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_free_mountain_air = <bool> value
+    
     property use_thermal_pressure:
         def __get__(Impact self):
             self._check_alive()

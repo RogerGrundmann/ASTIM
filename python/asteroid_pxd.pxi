@@ -40,6 +40,7 @@ cdef extern from "cImpactModel.h":
         bool use_momentum_rate
         bool use_advection_rate
         bool use_closed_ground
+        bool use_free_mountain_air
         bool use_thermal_pressure
         double rate_limit
         bool use_expansion_cooling
