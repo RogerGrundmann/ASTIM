@@ -21,6 +21,7 @@ output_*/
 *.transfer
 *.bin
 python/run_*.log
+python/run_*.out
 
 # Editor / tooling state
 .claude/
