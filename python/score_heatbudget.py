@@ -1,11 +1,13 @@
-# Sources of the heat growth in run_later.sh (ASTIM-BUOYANCY), from the restart files. Mass-weighted heat above the ground level, near the impact.
-import numpy as np
+# Sources of the heat growth in run_later.sh and run_latec.sh (ASTIM-BUOYANCY), from the restart files. Mass-weighted heat above the ground level, near the impact.
+# usage: score_heatbudget.py [SUFFIX of the runs, default r]
+import sys,numpy as np
+X=sys.argv[1] if len(sys.argv)>1 else 'r'
 F='t r c u v w zt zr zc zu zv zw'.split(); dt=25*.0606*330/20000
 J,K=np.s_[40:111],np.s_[240:312]
 rm=(1+.025*np.arange(61))[:,None,None]; d=np.radians(1); th=np.radians(np.arange(40,111.))[None,:,None]; S=np.sin(th); sc=np.maximum(.4,S); ct=np.cos(th)/sc
 W=rm**2*S
 def g(f): return np.gradient(f,.025,axis=0),np.gradient(f,d,axis=1)/rm,np.gradient(f,d,axis=2)/rm/sc
-for run in('late0r','latebr'):
+for run in('late0'+X,'lateb'+X):
     print(run,'| all rates in % of the heat at step 500, per second'); P=None
     for n in(500,525,550,575,600):
         m=np.memmap('output_%s-66/[66Ma_Golonka.xyz]_ImpactSound_%d.bin'%(run,n),dtype='<f8',mode='r',offset=56).reshape(12,61,181,361)
