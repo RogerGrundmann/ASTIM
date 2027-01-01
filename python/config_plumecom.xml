@@ -1,4 +1,4 @@
-<!-- BASIC RUN of ASTIM since 2026-12-31 (run_plumecom.sh): impact, corrected background, all cells through the Runge-Kutta stages together (ASTIM-STEPBRAKE), 1000 steps (61 s), no 3D files, for a program with 61 levels (top at 30 km) --><astim>    <common>
+<!-- Basic run of ASTIM on 2026-12-31 and 2027-01-01, replaced by config_plumeair.xml (run_plumecom.sh): impact, corrected background, all cells through the Runge-Kutta stages together (ASTIM-STEPBRAKE), 1000 steps (61 s), no 3D files, for a program with 61 levels (top at 30 km) --><astim>    <common>
         <bathymetry_path>../data/Paleotopography</bathymetry_path>  <!--  (string) -->
         <BathymetrySuffix>Ma_Golonka.xyz</BathymetrySuffix>  <!--  (string) -->
         <verbose>true</verbose>  <!--  (bool) -->
@@ -51,5 +51,6 @@
         <transfer_binary>true</transfer_binary>  <!-- write restart files as binary .bin instead of ASCII .transfer (bool) -->
         <transfer_exact>false</transfer_exact>  <!-- also store the 18 RK coefficient arrays in the restart file (643 MB instead of 257 MB); not needed since RK_RHS is evaluated before substage 1 (bool) -->
         <checkpoint_interval>0</checkpoint_interval>  <!-- write a restart file every N steps (0 = only at the end of the run) (int) -->
+        <use_free_mountain_air>false</use_free_mountain_air>  <!-- value of the old default, kept so that this run can be repeated (bool) -->
     </asteroid>
 </astim>

@@ -1,4 +1,4 @@
-<!-- For run_plumeair.sh (ASTIM-HELDAIR): the basic run (config_plumecom.xml) with use_free_mountain_air --><astim>    <common>
+<!-- BASIC RUN of ASTIM since 2027-01-01 (run_plumeair.sh): as config_plumecom.xml, air cells beside narrow mountains move freely (ASTIM-HELDAIR), 1000 steps (61 s), no 3D files, for a program with 61 levels (top at 30 km) --><astim>    <common>
         <bathymetry_path>../data/Paleotopography</bathymetry_path>  <!--  (string) -->
         <BathymetrySuffix>Ma_Golonka.xyz</BathymetrySuffix>  <!--  (string) -->
         <verbose>true</verbose>  <!--  (bool) -->

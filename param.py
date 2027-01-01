@@ -143,7 +143,7 @@ def main():
 # zero, meant for the inside of the rock. Where a mountain is one cell wide that cell is air,
 # and it was held still (ASTIM-HELDAIR). use_free_mountain_air = true zeroes rock cells only.
 
-            ('use_free_mountain_air', 'air cells beside narrow mountains move freely (false = original, they are held at zero wind and density change)', 'bool', False),
+            ('use_free_mountain_air', 'air cells beside narrow mountains move freely (false = original, they are held at zero wind and density change)', 'bool', True),
 
 # The pressure force t/r_c*grad(r) is that of a sound wave, whose warming it contains
 # through the sound speed. Air that is hot for another reason (the impact) exerts no

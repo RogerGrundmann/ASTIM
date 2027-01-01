@@ -39,7 +39,7 @@ void cImpactModel::SetDefaultConfig() {
   use_momentum_rate = false;
   use_advection_rate = false;
   use_closed_ground = false;
-  use_free_mountain_air = false;
+  use_free_mountain_air = true;
   use_thermal_pressure = false;
   rate_limit = 1.0;
   use_expansion_cooling = false;

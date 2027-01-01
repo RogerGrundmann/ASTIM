@@ -55,5 +55,6 @@
         <transfer_binary>true</transfer_binary>  <!-- write restart files as binary .bin instead of ASCII .transfer (bool) -->
         <transfer_exact>false</transfer_exact>  <!-- also store the 18 RK coefficient arrays in the restart file (643 MB instead of 257 MB); not needed since RK_RHS is evaluated before substage 1 (bool) -->
         <checkpoint_interval>25</checkpoint_interval>  <!-- write a restart file every N steps (0 = only at the end of the run) (int) -->
+        <use_free_mountain_air>false</use_free_mountain_air>  <!-- value of the old default, kept so that this run can be repeated (bool) -->
     </asteroid>
 </astim>
