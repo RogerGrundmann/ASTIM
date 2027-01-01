@@ -326,6 +326,7 @@ void cImpactModel::Run(){
             const bool reset_now = continuity_interval > 0 ? n % continuity_interval == 0 : smooth_now;
             if(use_continuity_rate && reset_now) resetDensityRate();
             if(use_momentum_rate && reset_now) resetWindRates();
+            if(use_advection_rate && reset_now) resetAdvectionRates();
 
             // Hold the prescribed Hadley/Ferrel/polar cells against their natural
             // collapse by relaxing the zonal-mean meridional flow toward them. Runs
@@ -836,6 +837,37 @@ void cImpactModel::resetDensityRate(){
                     - v.x[i][j][k] * (t.x[i][j+1][k] - t.x[i][j-1][k]) / (2.0 * dthe * rm)
                     - w.x[i][j][k] * (t.x[i][j][k+1] - t.x[i][j][k-1]) / (2.0 * dphi * rmsinthe);
                 ztn.x[i][j][k] = zt.x[i][j][k];
+            }
+        }
+    }
+}
+/*
+*
+*/
+void cImpactModel::resetAdvectionRates(){
+    // dt/dt = - V * grad(t), dc/dt = - V * grad(c), with the solver's metric and clamp;
+    // with use_expansion_cooling also - (kappa-1) * t * div(V).
+    #pragma omp parallel for collapse(2) schedule(static)
+    for(int i = 1; i < im-1; i++){
+        for(int j = 1; j < jm-1; j++){
+            const double rm       = rad.z[i];
+            const double sinthe   = std::max(0.4, sin(the.z[j]));
+            const double cotthe   = cos(the.z[j]) / sinthe;
+            const double rmsinthe = rm * sinthe;
+            for(int k = 1; k < km-1; k++){
+                if(h.x[i][j][k] == 1.0) continue;
+                const double uu = u.x[i][j][k], vv = v.x[i][j][k], ww = w.x[i][j][k];
+                auto D_r   = [&](const Array& f){ return (f.x[i+1][j][k] - f.x[i-1][j][k]) / (2.0 * dr); };
+                auto D_the = [&](const Array& f){ return (f.x[i][j+1][k] - f.x[i][j-1][k]) / (2.0 * dthe * rm); };
+                auto D_phi = [&](const Array& f){ return (f.x[i][j][k+1] - f.x[i][j][k-1]) / (2.0 * dphi * rmsinthe); };
+                auto adv   = [&](const Array& f){ return uu * D_r(f) + vv * D_the(f) + ww * D_phi(f); };
+                zt.x[i][j][k] = - adv(t);
+                if(use_expansion_cooling)
+                    zt.x[i][j][k] -= (kappa - 1.0) * t.x[i][j][k]
+                        * (D_r(u) + (2.0 * uu + vv * cotthe) / rm + D_the(v) + D_phi(w));
+                zc.x[i][j][k]  = - adv(c);
+                ztn.x[i][j][k] = zt.x[i][j][k];
+                zcn.x[i][j][k] = zc.x[i][j][k];
             }
         }
     }

@@ -362,6 +362,15 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.use_momentum_rate = <bool> value
     
+    property use_advection_rate:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_advection_rate
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_advection_rate = <bool> value
+    
     property use_thermal_pressure:
         def __get__(Impact self):
             self._check_alive()

@@ -29,8 +29,9 @@
         <use_correct_pressure_sign>true</use_correct_pressure_sign>  <!-- pressure part of the acceleration derivatives (density equation, wind advection) with the sign of the momentum equations (false = original, opposite sign) (bool) -->
         <use_temperature_gradient>false</use_temperature_gradient>  <!-- include the change of temperature in the derivatives of the pressure force (false = original, temperature taken as constant); needs use_correct_pressure_sign (bool) -->
         <use_continuity_rate>false</use_continuity_rate>  <!-- set the stored density rate back to the one implied by the wind after every smoothing pass (false = original, never) (bool) -->
-        <continuity_interval>0</continuity_interval>  <!-- with use_continuity_rate or use_momentum_rate: reset every N time steps (0 = after every smoothing pass) (int) -->
+        <continuity_interval>0</continuity_interval>  <!-- with use_continuity_rate, use_momentum_rate or use_advection_rate: reset every N time steps (0 = after every smoothing pass) (int) -->
         <use_momentum_rate>false</use_momentum_rate>  <!-- set the stored wind rates back to the ones implied by the forces, every continuity_interval steps (false = original, never) (bool) -->
+        <use_advection_rate>false</use_advection_rate>  <!-- set the stored rates of temperature and dust back to the ones the wind gives, every continuity_interval steps (false = original, never) (bool) -->
         <use_thermal_pressure>false</use_thermal_pressure>  <!-- pressure force of the ideal gas, with the temperature gradient, for the deviation from the balanced start state (false = original, density gradient only) (bool) -->
         <rate_limit>1.0</rate_limit>  <!-- bound of the limiter for the stored rates zt, zr, zu, zv, zw, zc (non-dim) (double) -->
         <use_expansion_cooling>false</use_expansion_cooling>  <!-- air cools when it expands and warms when compressed (false = original, temperature only carried by the wind) (bool) -->
