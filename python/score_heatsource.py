@@ -1,6 +1,6 @@
 # What the equations give as heat growth in the runs of ASTIM-BUOYANCY with stored rates tied to the wind, from the
 # restart files: % of the heat at step 500 per second. usage: score_heatsource.py [SUFFIX of the runs, default i]
-import sys,numpy as np
+import os,sys,numpy as np
 X=sys.argv[1] if len(sys.argv)>1 else 'i'
 F='t r c u v w zt zr zc zu zv zw'.split(); dt=25*.0606*330/20000
 J,K=np.s_[40:111],np.s_[240:312]
@@ -11,6 +11,7 @@ m0=np.memmap('output_latep-66/[66Ma_Golonka.xyz]_ImpactSound_500.bin',dtype='<f8
 for run in('late0'+X,'lateb'+X):
     print(run,'| all rates in % of the heat at step 500, per second'); P=None
     for n in(525,550,575,600,700,800,900,1000):
+        if not os.path.exists('output_%s-66/[66Ma_Golonka.xyz]_ImpactSound_%d.bin'%(run,n)): break   # run stopped early
         m=np.memmap('output_%s-66/[66Ma_Golonka.xyz]_ImpactSound_%d.bin'%(run,n),dtype='<f8',mode='r',offset=56).reshape(12,61,181,361)
         q={k:np.array(m[i][:,J,K]) for i,k in enumerate(F) if k not in('c','zc','zu','zv','zw')}
         T0=np.median(np.array(m[0][:,J,:-1]),2,keepdims=True); a=q['t']-T0; R=1+q['r']
