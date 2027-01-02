@@ -179,9 +179,19 @@ def main():
 # In the wave solver, whose density change is that of a sound wave and does not contain
 # the lightness of hot air, it adds the lift g*(t/t_start - 1) to the vertical equation
 # (ASTIM-BUOYANCY). Smoothing and boundary conditions of t then act on the deviation
-# from the start temperature. Rising air does not cool. It needs use_vertical_balance.
+# from the start temperature. Rising air cools only with use_rising_air_cooling. It needs
+# use_vertical_balance.
 
             ('use_buoyancy', 'light air is pushed up: in the wave solver a lift by the temperature above the start state, with use_shock_solver true air density at every height (false = no buoyancy)', 'bool', False),
+
+# Rising air comes under lower pressure, expands and cools (ASTIM-BUOYANCY). The density change
+# of the wave solver does not contain the expansion with height, so without this hot air stays
+# lighter than its surroundings at every height. use_rising_air_cooling = true adds
+# - g/cp * (t/t_start) * u to the temperature equation, cp = kappa*R/(kappa-1): 9.8 K per km for air
+# as warm as its surroundings, in proportion more for hotter air; sinking air warms. It sets in with
+# the lift (buoyancy_start), needs use_buoyancy, and excludes use_expansion_cooling and use_shock_solver.
+
+            ('use_rising_air_cooling', 'with use_buoyancy in the wave solver: rising air cools by 9.8 K per km times t/t_start, sinking air warms (false = temperature only carried by the wind)', 'bool', False),
 
 # The bound of the stored rates cuts down the blast of the impact, and would cut the lift
 # as well (ASTIM-BUOYANCY). With buoyancy_start = N the lift of the wave solver sets in

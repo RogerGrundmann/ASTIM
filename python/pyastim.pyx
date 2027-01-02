@@ -434,6 +434,15 @@ cdef class Impact:
             self._check_alive()
             self._thisptr.use_buoyancy = <bool> value
     
+    property use_rising_air_cooling:
+        def __get__(Impact self):
+            self._check_alive()
+            return self._thisptr.use_rising_air_cooling
+    
+        def __set__(Impact self, value):
+            self._check_alive()
+            self._thisptr.use_rising_air_cooling = <bool> value
+    
     property buoyancy_start:
         def __get__(Impact self):
             self._check_alive()

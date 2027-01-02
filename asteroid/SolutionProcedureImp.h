@@ -360,6 +360,17 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
         d2tdphidt -= gm1*(dtdphi*div + a2*div_phi);
     }
 
+    // use_rising_air_cooling: dt/dt has the extra term -Q, Q = C*t*u with C = cooling.
+    // Its space derivatives go in here, dQ/dt into ft below.
+    const bool rise_cooling = m.cooling_on();
+    if(rise_cooling){
+        const double* const C = &m.cooling[i*m.jm + j];
+        const int jm = m.jm;
+        d2tdrdt   -= (C[jm]*t_nb[i+1][j][k]*u_nb[i+1][j][k] - C[-jm]*t_nb[i-1][j][k]*u_nb[i-1][j][k])/(2.0 * dr);
+        d2tdthedt -= (C[1]*t_nb[i][j+1][k]*u_nb[i][j+1][k] - C[-1]*t_nb[i][j-1][k]*u_nb[i][j-1][k])/(2.0 * dthe);
+        d2tdphidt -= C[0]*(t_nb[i][j][k+1]*u_nb[i][j][k+1] - t_nb[i][j][k-1]*u_nb[i][j][k-1])/(2.0 * dphi);
+    }
+
     d2rdrdt = - m.u.x[i][j][k] * d2rdr2 - m.v.x[i][j][k]/rm * d2rdrdthe
             - m.w.x[i][j][k]/rmsinthe * d2rdrdphi
             - (2.0 * m.u.x[i][j][k]/rm + 2.0 * dudr + m.v.x[i][j][k]/rmtathe
@@ -600,6 +611,8 @@ inline void SolutionProcedureImp::RK_RHS(int i, int j, int k){
         m.ft.x[i][j][k] += gm1 * (dtdt * div
             + a2 * (d2udrdt + d2vdthedt/rm + d2wdphidt/rmsinthe
                     + (2.0 * dudt + cotthe * dvdt)/rm));
+    if(rise_cooling)
+        m.ft.x[i][j][k] += m.cooling[i*m.jm + j] * (a2 * dudt + m.u.x[i][j][k] * dtdt);
 
     m.fr.x[i][j][k] =
         d2udrdt + d2vdthedt/rm + d2wdphidt/rmsinthe

@@ -46,6 +46,7 @@ cdef extern from "cImpactModel.h":
         bool use_expansion_cooling
         bool use_shock_solver
         bool use_buoyancy
+        bool use_rising_air_cooling
         int buoyancy_start
         bool use_coriolis_derivatives
         bool use_full_density_rate

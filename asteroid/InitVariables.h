@@ -442,6 +442,11 @@ inline void InitVariables::initVerticalBalance(){
         m.t_ref = tb;
         m.lift.resize(im*jm);
         for(int c = 0; c < im*jm; c++) m.lift[c] = m.g * m.L_atm / (m.a_0 * m.a_0) / tb[c];
+        if(m.use_rising_air_cooling){
+            const double cp = m.kappa * m.R_air / (m.kappa - 1.0);      // J/(kg K)
+            m.cooling.resize(im*jm);
+            for(int c = 0; c < im*jm; c++) m.cooling[c] = m.g / cp * m.L_atm / m.t_0 / tb[c];
+        }
     }
     m.u_bal.assign(im*jm, 0.0);
     m.u_bal_dr = m.u_bal_dthe = m.u_bal;
@@ -710,6 +715,7 @@ inline void InitVariables::initVelocity(){
                         dtdt -= (m.kappa - 1.0) * m.t.x[i][j][k] / rm
                                 * (2.0 * m.u.x[i][j][k] + rm * dudr
                                 + m.v.x[i][j][k] / tathe + dvdthe + dwdphi / sinthe);
+                    dtdt -= m.riseCooling(i, j, k);
                     // Density is 1 + r, so continuity needs 1 + r in front of
                     // the divergence; the original start value uses r alone.
                     drdt = - (m.use_full_density_rate ? r_c : m.r.x[i][j][k]) / rm

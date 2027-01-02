@@ -256,6 +256,13 @@ private:
     double buoyancy(int i, int j, int k) const {
         return !lift_on() ? 0.0 : lift[i*jm + j] * (t.x[i][j][k] - t_ref[i*jm + j]);
     }
+    // use_rising_air_cooling: g/(cp*t_ref) (non-dim), [i*jm + j]; empty otherwise. Rising air
+    // cools by cooling*t*u, which conserves the potential temperature. It sets in with the lift.
+    std::vector<double> cooling;
+    bool cooling_on() const { return !cooling.empty() && lift_on(); }
+    double riseCooling(int i, int j, int k) const {
+        return !cooling_on() ? 0.0 : cooling[i*jm + j] * t.x[i][j][k] * u.x[i][j][k];
+    }
     // Extra force of use_thermal_pressure at an interior cell (start rates only;
     // the solver uses its derivatives).
     void thermalForce(int i, int j, int k, double& fr, double& fthe, double& fphi);

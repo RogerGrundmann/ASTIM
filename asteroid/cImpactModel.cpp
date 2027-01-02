@@ -235,6 +235,12 @@ void cImpactModel::Run(){
         std::abort();
     }
 
+    if(use_rising_air_cooling && (!use_buoyancy || use_shock_solver || use_expansion_cooling)){
+        std::cerr << "ERROR: use_rising_air_cooling needs use_buoyancy, without use_shock_solver and "
+                     "use_expansion_cooling" << std::endl;
+        std::abort();
+    }
+
     MachNumber();
 
     // The finite volumes have their own walls. They read the start state here, because
@@ -274,7 +280,7 @@ void cImpactModel::Run(){
         auto begin = std::chrono::high_resolution_clock::now();
 
         // The solver steps only the change of the lift, so its value goes into the stored
-        // rate of the vertical wind once when it sets in.
+        // rate of the vertical wind once when it sets in; likewise the cooling of rising air.
         if(buoyancy_start > 0 && n == buoyancy_start + 1) addLiftToRate();
 
         if(shock) shock->step();
@@ -808,7 +814,10 @@ void cImpactModel::addLiftToRate(){
     for(int i = 1; i < im-1; i++)
         for(int j = 1; j < jm-1; j++)
             for(int k = 1; k < km-1; k++)
-                if(h.x[i][j][k] != 1.0) zu.x[i][j][k] += buoyancy(i, j, k);
+                if(h.x[i][j][k] != 1.0){
+                    zu.x[i][j][k] += buoyancy(i, j, k);
+                    zt.x[i][j][k] -= riseCooling(i, j, k);
+                }
 }
 /*
 *
@@ -850,7 +859,8 @@ void cImpactModel::resetDensityRate(){
 */
 void cImpactModel::resetAdvectionRates(){
     // dt/dt = - V * grad(t), dc/dt = - V * grad(c), with the solver's metric and clamp;
-    // with use_expansion_cooling also - (kappa-1) * t * div(V).
+    // with use_expansion_cooling also - (kappa-1) * t * div(V), with use_rising_air_cooling
+    // the cooling of rising air.
     #pragma omp parallel for collapse(2) schedule(static)
     for(int i = 1; i < im-1; i++){
         for(int j = 1; j < jm-1; j++){
@@ -869,6 +879,7 @@ void cImpactModel::resetAdvectionRates(){
                 if(use_expansion_cooling)
                     zt.x[i][j][k] -= (kappa - 1.0) * t.x[i][j][k]
                         * (D_r(u) + (2.0 * uu + vv * cotthe) / rm + D_the(v) + D_phi(w));
+                zt.x[i][j][k] -= riseCooling(i, j, k);
                 zc.x[i][j][k]  = - adv(c);
                 ztn.x[i][j][k] = zt.x[i][j][k];
                 zcn.x[i][j][k] = zc.x[i][j][k];
