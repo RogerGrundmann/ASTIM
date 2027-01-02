@@ -1,5 +1,13 @@
 # ASTIM
 
+![Simulated dust cloud of the impact 30, 61, 91 and 121 seconds after the impact](plume_rise.png)
+
+*The impact plume in the first two minutes. The hot air is lighter than its surroundings and carries the dust from 5 km
+to 16.5 km height; on the way it cools from about 2100 °C to 310 °C in this slice. The rise slows down, but has not
+ended after 121 s. Run with the lift of hot air and the cooling of rising air (`use_buoyancy`,
+`use_rising_air_cooling`, both off by default); state of this work: ASTIM-BUOYANCY in the
+[bug register](bugregister/REGISTER.md). Figure: `python/plot_plume_rise.py`.*
+
 **Asteroid Impact Model** — a 3-D atmospheric simulation of the Chicxulub event,
 the asteroid impact ~66 million years ago that struck the Yucatán peninsula
 (Mexico) at the close of the Cretaceous. The model tracks the resulting impact
